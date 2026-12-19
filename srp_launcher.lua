@@ -1,180 +1,206 @@
 ﻿script_author("Melvin Costra & drankwater")
 script_name("SRP Launcher")
-script_description("Позволяет подключатся к серверам Samp-Rp с SA-MP клиента будто вы играете на лаунчере (лутаете по 40 SRP COINS в час). Применяет лаунчерным авто их хендлинг (моделька остается стандартной но физика авто становится лаунчерной)")
-script_version("v1.0.0")
+script_description("Позволяет подключатся к серверам Samp-Rp с SA-MP клиента будто вы играете на лаунчере (лутаете по 40 SRP COINS в час). Хендлинг лаунчерного транспорта, войс чат, удобный интерфейс.")
+script_version("v1.1.0")
 script_url("https://github.com/melvin-costra/srp-launcher.git")
 
 local ffi = require 'ffi'
 local bit = require 'bit'
 local sampev = require 'samp.events'
 local memory = require 'memory'
+local vkeys = require 'vkeys'
+local imgui = require 'mimgui'
 
 -- ============================================================================
--- Launcher vehicle table
+-- Config
 -- ============================================================================
 
-local vehicles = {
-    [13891]={model=579,code="escalade",name="Cadillac Escalade 2016",type="car",mass=2000,turnMass=4000,drag=2.2,com={0,0,-0.6},submerged=80,traction={0.75,0.85,0.5},transmission={5,170,36,12,"full","petrol"},brake={8,0.5,false},steering=30,suspension={0.8,0.08,0,0.35,-0.31,0.5,0},seat=0.38,damage=0.35,cost=40000,modelFlags=0,handlingFlags=3246080,lights={0,1},animation=22},
-    [13892]={model=402,code="audirs5",name="Audi RS5",type="car",mass=1500,turnMass=4000,drag=2,com={0,0,-0.1},submerged=85,traction={0.7,0.9,0.5},transmission={5,250,41,5,"rear","petrol"},brake={11,0.45,false},steering=30,suspension={0.68,0.12,0,0.28,-0.24,0.55,0.4},seat=0.25,damage=0.5,cost=35000,modelFlags=10240,handlingFlags=270532608,lights={1,1},animation=0},
-    [13893]={model=405,code="bmwm5",name="BMW M5",type="car",mass=1500,turnMass=3000,drag=2,com={0,0.1,-0.1},submerged=85,traction={0.81,0.8,0.5},transmission={5,250,47,40,"rear","petrol"},brake={11,0.45,false},steering=35,suspension={1.2,0.15,0,0.28,-0.2,0.5,0.3},seat=0.25,damage=0.5,cost=35000,modelFlags=1073752068,handlingFlags=67108864,lights={1,1},animation=0},
-    [13894]={model=445,code="cadillacctsv",name="Cadillac CTS-V",type="car",mass=1200,turnMass=3000,drag=2,com={0,-0.2,-0.2},submerged=70,traction={0.85,0.9,0.5},transmission={5,270,38,10,"rear","petrol"},brake={11.1,0.48,false},steering=35,suspension={0.8,0.2,0,0.1,-0.15,0.5,0.6},seat=0.4,damage=0.54,cost=105000,modelFlags=3221233668,handlingFlags=2129920,lights={0,0},animation=1},
-    [13895]={model=579,code="ford150",name="Ford F-150",type="car",mass=3500,turnMass=11156.2,drag=2.2,com={0,0,-0.2},submerged=80,traction={0.8,0.8,0.52},transmission={5,170,32,5,"full","petrol"},brake={8.5,0.5,false},steering=30,suspension={0.7,0.15,0,0.34,-0.2,0.5,0.5},seat=0.44,damage=0.3,cost=40000,modelFlags=16416,handlingFlags=5242880,lights={0,1},animation=0},
-    [13896]={model=560,code="merse63",name="Mercedes-Benz E63 AMG (W212)",type="car",mass=1200,turnMass=2500,drag=1.8,com={0,-0.15,-0.2},submerged=70,traction={0.75,0.9,0.48},transmission={5,250,42,10,"rear","petrol"},brake={8,0.58,false},steering=30,suspension={1,0.13,5,0.4,-0.1,0.45,0.3},seat=0.15,damage=0.54,cost=105000,modelFlags=3221233668,handlingFlags=2113536,lights={0,0},animation=1},
-    [13897]={model=506,code="stinger86",name="Stinger VCS",type="car",mass=1200,turnMass=3000,drag=2,com={0,-0.2,-0.2},submerged=70,traction={0.8,0.9,0.5},transmission={5,230,30,10,"rear","petrol"},brake={11.1,0.48,false},steering=35,suspension={0.8,0.2,0,0.1,-0.15,0.5,0.6},seat=0.4,damage=0.54,cost=105000,modelFlags=3221366788,handlingFlags=2129920,lights={0,0},animation=19},
-    [13898]={model=411,code="infernus86",name="Infernus VCS",type="car",mass=1400,turnMass=2725.3,drag=1.5,com={0,0,-0.25},submerged=70,traction={0.7,0.8,0.5},transmission={5,240,32,10,"full","petrol"},brake={11,0.51,false},steering=30,suspension={1.2,0.19,0,0.25,-0.1,0.5,0.4},seat=0.37,damage=0.72,cost=95000,modelFlags=1073750020,handlingFlags=12599296,lights={1,1},animation=1},
-    [13899]={model=429,code="banshee86",name="Banshee VCS",type="car",mass=1410,turnMass=3200,drag=2,com={0,0,-0.2},submerged=70,traction={0.75,0.89,0.5},transmission={5,195,34,10,"rear","petrol"},brake={8,0.52,false},steering=34,suspension={1.6,0.1,5,0.3,-0.05,0.5,0.3},seat=0.15,damage=0.49,cost=44800,modelFlags=8196,handlingFlags=2097152,lights={1,1},animation=1},
-    [13900]={model=451,code="deluxo86",name="Deluxo VCS",type="car",mass=1400,turnMass=2725.3,drag=2,com={0,0,-0.25},submerged=70,traction={0.8,0.85,0.52},transmission={5,200,30.5,10,"full","petrol"},brake={10,0.53,false},steering=30,suspension={1.2,0.19,0,0.27,-0.16,0.5,0.35},seat=0.37,damage=0.52,cost=45000,modelFlags=1073750020,handlingFlags=12599298,lights={1,1},animation=1},
-    [13901]={model=470,code="patriotclas",name="Patriot VCS",type="car",mass=2700,turnMass=8668.7,drag=2.5,com={0,0,-0.4},submerged=80,traction={0.7,0.85,0.5},transmission={5,167,26.5,20,"full","diesel"},brake={8,0.5,false},steering=30,suspension={1.5,0.08,4,0.35,-0.35,0.5,0},seat=0.28,damage=0.25,cost=50000,modelFlags=2105416,handlingFlags=3163140,lights={0,1},animation=0},
-    [13902]={model=470,code="patrioth1",name="Patriot LCS",type="car",mass=3000,turnMass=9168.7,drag=2.5,com={0,0,-0.7},submerged=80,traction={0.7,0.85,0.5},transmission={5,165,28.5,25,"full","diesel"},brake={8,0.5,false},steering=30,suspension={1.5,0.08,4,0.35,-0.35,0.5,0},seat=0.28,damage=0.25,cost=51000,modelFlags=2105416,handlingFlags=3145732,lights={0,1},animation=0},
-    [13903]={model=579,code="infinitiqx70",name="Infiniti QX70",type="car",mass=1400,turnMass=3400,drag=2.4,com={0,0.1,-0.1},submerged=75,traction={0.8,0.8,0.5},transmission={5,250,45,5,"full","petrol"},brake={10,0.5,false},steering=30,suspension={1,0.15,0,0.28,-0.2,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=10240,handlingFlags=67108866,lights={1,1},animation=0},
-    [13904]={model=507,code="kiastinger",name="Kia Stinger",type="car",mass=1850,turnMass=2900,drag=2,com={0,0,-0.2},submerged=75,traction={0.65,0.95,0.5},transmission={5,270,42,15,"full","petrol"},brake={10.3,0.5,false},steering=35,suspension={1,0.1,0,0.3,-0.11,0.5,0.3},seat=0.2,damage=0.56,cost=35000,modelFlags=8192,handlingFlags=4194304,lights={0,1},animation=0},
-    [13905]={model=579,code="bmwx6",name="BMW X6M",type="car",mass=2000,turnMass=4000,drag=2.5,com={0,0,-0.35},submerged=80,traction={0.75,0.85,0.54},transmission={5,270,48,10,"full","petrol"},brake={8,0.5,false},steering=35,suspension={0.9,0.08,0,0.45,-0.25,0.5,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=16416,handlingFlags=1048580,lights={0,1},animation=0},
-    [13906]={model=579,code="suburbciv",name="Chevrolet Suburban (Civil)",type="car",mass=3500,turnMass=11156.2,drag=2.2,com={0,0,-0.2},submerged=80,traction={0.8,0.8,0.52},transmission={5,220,37,20,"full","petrol"},brake={8.5,0.5,false},steering=30,suspension={0.7,0.15,0,0.34,-0.2,0.5,0.5},seat=0.44,damage=0.3,cost=40000,modelFlags=16416,handlingFlags=5242880,lights={0,1},animation=0},
-    [13907]={model=477,code="phobosvt",name="Phobos VT '98",type="car",mass=1700,turnMass=4500,drag=2.2,com={0,0,-0.2},submerged=85,traction={0.8,0.8,0.52},transmission={5,200,26,5,"rear","petrol"},brake={6,0.55,false},steering=30,suspension={0.9,0.1,0,0.15,-0.05,0.5,0.4},seat=0.25,damage=0.5,cost=55000,modelFlags=4464644,handlingFlags=16386,lights={1,1},animation=0},
-    [13908]={model=419,code="idaho86",name="Idaho '86",type="car",mass=1600,turnMass=4000,drag=2.5,com={0,0,0.25},submerged=75,traction={0.75,0.7,0.52},transmission={5,160,16,5,"rear","petrol"},brake={6.2,0.55,false},steering=30,suspension={1,0.1,0.28,0.35,-0.17,0.5,0.5},seat=0.22,damage=0.54,cost=19000,modelFlags=0,handlingFlags=268435457,lights={0,3},animation=0},
-    [13909]={model=426,code="polaris",name="Polaris V8",type="car",mass=1800,turnMass=4700,drag=2.2,com={0,0,-0.2},submerged=75,traction={0.66,0.75,0.5},transmission={5,200,27,11,"rear","petrol"},brake={10,0.5,false},steering=35,suspension={0.8,0.05,0,0.3,-0.25,0.5,0.3},seat=0.2,damage=0.5,cost=44000,modelFlags=8192,handlingFlags=262146,lights={0,1},animation=0},
-    [13910]={model=480,code="deimossp",name="Deimos SP",type="car",mass=1700,turnMass=2725.3,drag=1.5,com={0,0,-0.25},submerged=70,traction={0.7,0.8,0.5},transmission={5,240,23,10,"rear","petrol"},brake={8,0.51,true},steering=30,suspension={1.2,0.19,0,0.25,-0.1,0.5,0.4},seat=0.37,damage=0.72,cost=98000,modelFlags=1073750020,handlingFlags=4243456,lights={1,1},animation=1},
-    [13911]={model=550,code="exsess",name="Forelli ExSess",type="car",mass=2200,turnMass=4000,drag=2.1,com={0,0,-0.3},submerged=70,traction={0.8,0.75,0.5},transmission={4,160,24,10,"rear","petrol"},brake={8.17,0.52,false},steering=35,suspension={1.2,0.2,0,0.3,-0.2,0.5,0},seat=0.3,damage=0.64,cost=19000,modelFlags=8192,handlingFlags=0,lights={1,1},animation=0},
-    [13912]={model=458,code="argento",name="Sindacco Argento",type="car",mass=1800,turnMass=4900,drag=2,com={0,0.2,-0.1},submerged=75,traction={0.68,0.8,0.52},transmission={5,195,24,5,"rear","petrol"},brake={5,0.5,false},steering=35,suspension={1.2,0.2,0,0.2,-0.15,0.5,0.3},seat=0.24,damage=0.4,cost=25000,modelFlags=8224,handlingFlags=2,lights={1,1},animation=0},
-    [13913]={model=410,code="manana98",name="Manana LCS",type="car",mass=1400,turnMass=2998.3,drag=2,com={0,0.1,-0.3},submerged=75,traction={0.8,0.85,0.47},transmission={5,200,15,5,"rear","petrol"},brake={8,0.45,false},steering=30,suspension={1.3,0.15,0,0.28,-0.1,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=3221235712,handlingFlags=67108865,lights={1,1},animation=0},
-    [13914]={model=547,code="stanier86",name="Stanier VCS",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.52},transmission={5,200,23,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={0.9,0.08,0,0.28,-0.17,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073741824,handlingFlags=270532616,lights={0,1},animation=0},
-    [13915]={model=529,code="echo",name="Stanier LCS",type="car",mass=1400,turnMass=3721.3,drag=1.8,com={0,-0.4,0},submerged=75,traction={0.75,0.85,0.52},transmission={5,200,28,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1.3,0.12,0,0.28,-0.12,0.38,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073741824,handlingFlags=270532616,lights={0,1},animation=0},
-    [13916]={model=602,code="v8ghost",name="V8 Ghost",type="car",mass=1500,turnMass=3000,drag=1.8,com={0,0,-0.2},submerged=70,traction={0.75,0.9,0.48},transmission={5,200,31,10,"rear","petrol"},brake={8,0.58,false},steering=35,suspension={1,0.13,5,0.25,-0.1,0.45,0.3},seat=0.15,damage=0.54,cost=95000,modelFlags=3221233668,handlingFlags=4243458,lights={0,0},animation=1},
-    [13917]={model=424,code="bfinject86",name="BF Injection LCS",type="car",mass=1200,turnMass=2000,drag=4,com={0,-0.1,-0.1},submerged=80,traction={0.75,0.85,0.5},transmission={4,170,35,10,"rear","petrol"},brake={6,0.5,false},steering=35,suspension={1,0.07,5,0.2,-0.15,0.45,0},seat=0.38,damage=0.4,cost=15000,modelFlags=2103556,handlingFlags=3179008,lights={1,2},animation=25},
-    [13918]={model=542,code="hellenbach",name="Hellenbach GT",type="car",mass=1800,turnMass=3200,drag=2,com={0,0,-0.2},submerged=70,traction={0.65,0.8,0.5},transmission={4,200,25,10,"rear","petrol"},brake={8,0.52,false},steering=37,suspension={1.2,0.1,4,0.3,-0.15,0.5,0.3},seat=0.15,damage=0.3,cost=35000,modelFlags=2367488,handlingFlags=2,lights={2,2},animation=1},
-    [13919]={model=415,code="cheetah98",name="Cheetah LCS",type="car",mass=1150,turnMass=2500,drag=2,com={0,-0.2,-0.2},submerged=70,traction={0.79,0.9,0.5},transmission={5,230,34.5,10,"rear","petrol"},brake={10.1,0.48,true},steering=35,suspension={0.8,0.2,0,0.1,-0.15,0.5,0.6},seat=0.4,damage=0.54,cost=115000,modelFlags=3221233668,handlingFlags=2129920,lights={0,0},animation=1},
-    [13920]={model=411,code="infernus98",name="Infernus LCS",type="car",mass=1400,turnMass=2725.3,drag=1.5,com={0,0,-0.25},submerged=70,traction={0.7,0.8,0.5},transmission={5,240,31,10,"full","petrol"},brake={11,0.51,true},steering=30,suspension={1.2,0.19,0,0.25,-0.1,0.5,0.4},seat=0.37,damage=0.72,cost=95000,modelFlags=1073750020,handlingFlags=12599296,lights={1,1},animation=1},
-    [13921]={model=400,code="landstal98",name="Landstalker LCS",type="car",mass=2400,turnMass=5500,drag=2.5,com={0,0,-0.3},submerged=70,traction={0.62,0.89,0.5},transmission={5,160,27,25,"full","diesel"},brake={7,0.45,false},steering=35,suspension={0.9,0.053,0,0.4,-0.2,0.5,0.3},seat=0.44,damage=0.3,cost=37000,modelFlags=32,handlingFlags=17412,lights={0,1},animation=0},
-    [13922]={model=545,code="thunder",name="Thunder-Rodd",type="car",mass=2000,turnMass=4500,drag=2.5,com={0,0,-0.1},submerged=75,traction={0.75,0.75,0.52},transmission={5,165,24,10,"rear","petrol"},brake={8.1,0.5,false},steering=30,suspension={0.45,0.1,0,0.02,-0.25,0.5,0.5},seat=0.18,damage=0.45,cost=25000,modelFlags=8192,handlingFlags=8421378,lights={2,1},animation=0},
-    [13923]={model=422,code="bobcat98",name="Bobcat LCS",type="car",mass=1600,turnMass=3800,drag=2.5,com={0,0,-0.2},submerged=75,traction={0.65,0.85,0.57},transmission={5,169,26,14,"full","diesel"},brake={8.5,0.5,true},steering=35,suspension={1.5,0.1,5,0.35,-0.18,0.4,0},seat=0.26,damage=0.2,cost=30000,modelFlags=64,handlingFlags=1064964,lights={0,1},animation=0},
-    [13924]={model=470,code="columb1",name="Cartel Cruiser",type="car",mass=2500,turnMass=7968.7,drag=2.5,com={0,0,-0.3},submerged=80,traction={0.7,0.85,0.5},transmission={5,170,25,20,"full","petrol"},brake={8,0.5,false},steering=30,suspension={1,0.09,0,0.5,-0.25,0.5,0},seat=0.28,damage=0.25,cost=40000,modelFlags=2228288,handlingFlags=7340032,lights={0,1},animation=0},
-    [13925]={model=540,code="kuruma98",name="Kuruma LCS",type="car",mass=1500,turnMass=2500,drag=2.2,com={0,0,0},submerged=70,traction={0.7,0.8,0.54},transmission={5,185,25,5,"rear","petrol"},brake={5.5,0.5,false},steering=33,suspension={1.1,0.14,0,0.32,-0.15,0.5,0},seat=0.26,damage=0.55,cost=22000,modelFlags=0,handlingFlags=0,lights={0,3},animation=0},
-    [13926]={model=409,code="stretchxs",name="Stretch IV",type="car",mass=2500,turnMass=14000,drag=1.8,com={0,0,0},submerged=75,traction={0.6,0.8,0.5},transmission={5,301,20,25,"rear","petrol"},brake={4,0.4,false},steering=30,suspension={0.8,0.07,0,0.3,-0.23,0.5,0},seat=0.2,damage=0.72,cost=40000,modelFlags=0,handlingFlags=272647169,lights={3,3},animation=0},
-    [13927]={model=418,code="blista",name="Blista",type="car",mass=1900,turnMass=2141.7,drag=2.1,com={0,0,0.2},submerged=70,traction={0.8,0.75,0.54},transmission={5,170,20,5,"front","petrol"},brake={7,0.65,false},steering=30,suspension={1.4,0.1,0,0.35,-0.15,0.55,0},seat=0.25,damage=0.5,cost=35000,modelFlags=3221225472,handlingFlags=12582912,lights={1,1},animation=0},
-    [13928]={model=558,code="bmwe30",name="BMW E30",type="car",mass=1500,turnMass=3500,drag=2.2,com={0,0.3,-0.15},submerged=75,traction={0.65,0.9,0.5},transmission={5,200,40,5,"rear","petrol"},brake={8,0.5,false},steering=35,suspension={1,0.2,0,0.28,-0.1,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=1073743872,handlingFlags=67108865,lights={1,1},animation=1},
-    [13929]={model=402,code="camaro",name="Chevrolet Camaro SS 2006",type="car",mass=1600,turnMass=4000,drag=2.2,com={0,0.3,-0.15},submerged=85,traction={0.7,0.9,0.45},transmission={5,270,50,5,"rear","petrol"},brake={6,0.55,false},steering=30,suspension={0.8,0.08,0,0.28,-0.24,0.59,0.4},seat=0.25,damage=0.5,cost=110000,modelFlags=10240,handlingFlags=2097152,lights={1,1},animation=0},
-    [13930]={model=405,code="bmwm3",name="BMW M3",type="car",mass=1400,turnMass=2200,drag=2.2,com={0,0.1,-0.2},submerged=75,traction={0.7,0.9,0.5},transmission={5,200,40,10,"full","petrol"},brake={11,0.45,false},steering=30,suspension={1.4,0.14,3,0.28,-0.15,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=1073743872,handlingFlags=0,lights={1,1},animation=19},
-    [13931]={model=541,code="alfaromeo",name="Alfa Romeo",type="car",mass=1200,turnMass=2500,drag=1.8,com={0,-0.15,-0.2},submerged=70,traction={0.75,0.9,0.48},transmission={5,220,42,10,"rear","petrol"},brake={8,0.58,false},steering=30,suspension={1,0.13,5,0.25,-0.1,0.45,0.3},seat=0.15,damage=0.54,cost=160000,modelFlags=3221233668,handlingFlags=2113536,lights={0,0},animation=1},
-    [13932]={model=579,code="raptor",name="Ford Raptor",type="car",mass=3000,turnMass=6000,drag=3,com={0,0.35,0},submerged=80,traction={0.6,0.8,0.4},transmission={5,270,40,15,"full","petrol"},brake={8.5,0.3,false},steering=30,suspension={1,0.12,0,0.24,-0.2,0.5,0.5},seat=0.44,damage=0.3,cost=40000,modelFlags=538968096,handlingFlags=5260288,lights={0,1},animation=0},
-    [13933]={model=516,code="mark2",name="Toyota Mark II",type="car",mass=1800,turnMass=4500,drag=2.1,com={0,0.1,-0.1},submerged=75,traction={0.6,0.85,0.5},transmission={5,200,35,10,"rear","petrol"},brake={7,0.5,false},steering=30,suspension={1,0.15,0,0.28,-0.16,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=10240,handlingFlags=67108864,lights={1,1},animation=0},
-    [13934]={model=579,code="gelik",name="Mercedes-Benz G65 AMG",type="car",mass=3500,turnMass=11156.2,drag=2.2,com={0,0,-0.2},submerged=80,traction={0.8,0.8,0.52},transmission={5,270,40,25,"full","petrol"},brake={8.5,0.5,false},steering=30,suspension={0.7,0.15,0,0.34,-0.2,0.5,0.5},seat=0.44,damage=0.3,cost=40000,modelFlags=16416,handlingFlags=5242880,lights={0,1},animation=0},
-    [13935]={model=579,code="mersml63",name="Mercedes-Benz ML 63",type="car",mass=2500,turnMass=6000,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.72,0.89,0.5},transmission={5,260,40,25,"full","petrol"},brake={7,0.45,false},steering=35,suspension={1,0.05,0,0.45,-0.25,0.5,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=32,handlingFlags=17412,lights={0,1},animation=0},
-    [13936]={model=421,code="kaban",name="Mercedes-Benz W140",type="car",mass=1850,turnMass=5000,drag=2.2,com={0,0,-0.1},submerged=75,traction={0.75,0.65,0.52},transmission={5,180,35,10,"rear","petrol"},brake={7.5,0.65,false},steering=30,suspension={1,0.2,0,0.27,-0.2,0.5,0.35},seat=0.24,damage=0.6,cost=18000,modelFlags=0,handlingFlags=272629760,lights={1,1},animation=0},
-    [13937]={model=558,code="subarubrz",name="Subaru BRZ",type="car",mass=1400,turnMass=2998.3,drag=2,com={0,0.1,-0.3},submerged=75,traction={0.8,0.85,0.47},transmission={5,200,36,15,"rear","petrol"},brake={8,0.45,false},steering=30,suspension={1.5,0.15,0,0.28,-0.1,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=3221235712,handlingFlags=67108865,lights={1,1},animation=0},
-    [13938]={model=561,code="impreza",name="Subaru Impreza",type="car",mass=1400,turnMass=2725.3,drag=1.5,com={0,0,-0.25},submerged=70,traction={0.7,0.8,0.5},transmission={5,240,31.5,10,"full","petrol"},brake={11,0.51,false},steering=30,suspension={1.2,0.15,0,0.28,-0.2,0.5,0.3},seat=0.37,damage=0.72,cost=95000,modelFlags=1073750020,handlingFlags=12599296,lights={1,1},animation=1},
-    [13939]={model=551,code="teslas",name="Tesla Model S",type="car",mass=1400,turnMass=2725.3,drag=1.5,com={0,0,-0.25},submerged=70,traction={0.7,0.8,0.5},transmission={5,240,33,10,"full","electric"},brake={11,0.51,false},steering=30,suspension={0.89,0.19,0,0.25,-0.1,0.5,0.4},seat=0.37,damage=0.72,cost=95000,modelFlags=1073750020,handlingFlags=12599296,lights={1,1},animation=1},
-    [13940]={model=579,code="gangran",name="Gang Rancher",type="car",mass=2600,turnMass=7804.2,drag=2.5,com={0,0,-0.35},submerged=80,traction={0.7,0.85,0.54},transmission={5,195,22,5,"full","petrol"},brake={7,0.45,false},steering=35,suspension={0.8,0.08,0,0.45,-0.25,0.45,0.3},seat=0.44,damage=0.25,cost=45000,modelFlags=8224,handlingFlags=1065989,lights={0,1},animation=0},
-    [13941]={model=426,code="brigham",name="Brigham",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.52},transmission={5,200,23,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={0.9,0.08,0,0.28,-0.17,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073741824,handlingFlags=270532616,lights={0,1},animation=0},
-    [13942]={model=426,code="prius",name="Toyota Prius",type="car",mass=1600,turnMass=3921.3,drag=1.8,com={0,-0.4,0},submerged=75,traction={0.75,0.85,0.52},transmission={5,200,28,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1.3,0.12,0,0.28,-0.12,0.38,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073741824,handlingFlags=270532616,lights={0,1},animation=0},
-    [13943]={model=402,code="mustang",name="Ford Mustang GT 2008",type="car",mass=1200,turnMass=2500,drag=1.8,com={0,-0.15,-0.2},submerged=70,traction={0.75,0.9,0.48},transmission={5,260,40,10,"rear","petrol"},brake={8,0.58,false},steering=30,suspension={1,0.13,5,0.25,-0.1,0.45,0.3},seat=0.15,damage=0.54,cost=160000,modelFlags=3221233668,handlingFlags=2113536,lights={0,0},animation=1},
-    [13944]={model=579,code="urus",name="Lamborghini Urus",type="car",mass=3000,turnMass=5600,drag=2.4,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,60,50,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [13945]={model=579,code="suburbfbi",name="Chevrolet Suburban (FBI)",type="car",mass=3500,turnMass=11156.2,drag=2.2,com={0,0,-0.2},submerged=80,traction={0.8,0.8,0.52},transmission={5,200,35,15,"full","petrol"},brake={8.5,0.5,false},steering=30,suspension={0.7,0.15,0,0.34,-0.2,0.5,0.5},seat=0.44,damage=0.3,cost=40000,modelFlags=16416,handlingFlags=5242880,lights={0,1},animation=0},
-    [13946]={model=560,code="bentley",name="Bentley Flying Spur Mulliner",type="car",mass=1400,turnMass=3400,drag=2.13,com={0,0.1,-0.1},submerged=75,traction={0.82,0.9,0.5},transmission={5,265,55,25,"full","petrol"},brake={10,0.5,false},steering=30,suspension={1.2,0.15,0,0.28,-0.2,0.5,0.3},seat=0.25,damage=0.3,cost=35000,modelFlags=10240,handlingFlags=67108864,lights={1,1},animation=0},
-    [13947]={model=560,code="cybertruck",name="Tesla Cybertruck",type="car",mass=3000,turnMass=6000,drag=3,com={0,0.1,-0.1},submerged=75,traction={0.82,0.89,0.5},transmission={5,240,68,15,"full","petrol"},brake={10,0.5,false},steering=30,suspension={1.2,0.15,0,0.28,-0.2,0.5,0.3},seat=0.25,damage=0.2,cost=35000,modelFlags=6208,handlingFlags=68157443,lights={1,1},animation=0},
-    [13948]={model=429,code="viper",name="Dodge Viper",type="car",mass=1400,turnMass=3000,drag=2,com={0,0,-0.2},submerged=70,traction={0.75,0.89,0.5},transmission={5,260,45,11,"rear","petrol"},brake={8,0.52,false},steering=34,suspension={1.2,0.15,0,0.3,-0.2,0.5,0.3},seat=0.15,damage=0.49,cost=45000,modelFlags=8196,handlingFlags=2097152,lights={1,1},animation=1},
-    [13949]={model=589,code="golf32",name="Volkswagen Golf R32",type="car",mass=1400,turnMass=3000,drag=2.4,com={0,0,0},submerged=80,traction={0.75,0.9,0.49},transmission={5,210,35,35,"front","petrol"},brake={11,0.45,false},steering=30,suspension={1.3,0.15,0,0.28,-0.12,0.5,0},seat=0.25,damage=0.44,cost=35000,modelFlags=1073750016,handlingFlags=12582912,lights={1,1},animation=0},
-    [13950]={model=559,code="acurarsx",name="Acura RSX 2004",type="car",mass=1500,turnMass=3600,drag=2.3,com={0,0,-0.05},submerged=75,traction={0.85,0.8,0.5},transmission={5,230,35,30,"front","petrol"},brake={10,0.45,false},steering=30,suspension={1.1,0.1,0,0.28,-0.15,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=3221227524,handlingFlags=67108864,lights={1,1},animation=1},
-    [13951]={model=562,code="bmwm4g82",name="BMW M4 G82 2021",type="car",mass=1500,turnMass=3000,drag=2,com={0,0.2,-0.15},submerged=75,traction={0.67,0.89,0.5},transmission={5,260,48,55,"rear","petrol"},brake={9,0.5,false},steering=45,suspension={1,0.2,0,0.28,-0.1,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=1073752068,handlingFlags=67108865,lights={1,1},animation=1},
-    [13952]={model=579,code="bmwx5",name="BMW X5M",type="car",mass=2500,turnMass=6000,drag=4,com={0,0,-0.2},submerged=80,traction={0.65,0.9,0.5},transmission={5,200,55,50,"full","petrol"},brake={7,0.45,false},steering=35,suspension={1,0.1,0,0.45,-0.28,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=17412,lights={0,1},animation=0},
-    [13953]={model=426,code="octavia",name="Skoda Octavia A7",type="car",mass=1500,turnMass=3000.3,drag=2,com={0,0,0},submerged=75,traction={0.75,0.85,0.52},transmission={5,240,30,35,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.5,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073741824,handlingFlags=2097152,lights={0,1},animation=0},
-    [13954]={model=579,code="cullinan",name="Rolls-Royce Cullinan 2018",type="car",mass=3000,turnMass=5600,drag=2.45,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,60,57,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [13955]={model=587,code="gtr",name="Nissan GT-R (R35)",type="car",mass=1500,turnMass=3000,drag=2.2,com={0,0,-0.05},submerged=75,traction={0.7,0.95,0.5},transmission={5,260,53,35,"full","petrol"},brake={9,0.55,false},steering=30,suspension={1,0.2,0,0.3,-0.1,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=1073752068,handlingFlags=0,lights={1,1},animation=0},
-    [13956]={model=560,code="gt63s",name="Mercedes-Benz GT63s",type="car",mass=1800,turnMass=4000,drag=2.5,com={0,0,-0.2},submerged=75,traction={0.78,0.81,0.472},transmission={5,254.5,100,75,"rear","petrol"},brake={15,0.5,false},steering=40,suspension={1,0.15,0,0.3,-0.2,0.5,0.3},seat=0.2,damage=0.36,cost=35000,modelFlags=1073750020,handlingFlags=20971520,lights={0,1},animation=0},
-    [13957]={model=494,code="s63amgcoupe",name="Mercedes-Benz S63 AMG Coupe",type="car",mass=1600,turnMass=3200,drag=1.795,com={0,0.1,-0.3},submerged=70,traction={0.85,0.8,0.48},transmission={5,220,45,35,"rear","petrol"},brake={10,0.52,false},steering=35,suspension={1,0.1,10,0.29,-0.16,0.6,0.4},seat=0.2,damage=0.56,cost=45000,modelFlags=1073750020,handlingFlags=4194304,lights={1,1},animation=0},
-    [13958]={model=565,code="civic",name="Honda Civic Type R (EK9)",type="car",mass=1400,turnMass=2800,drag=2.2,com={0,0,-0.1},submerged=75,traction={0.75,0.9,0.5},transmission={5,260,35,10,"front","petrol"},brake={10,0.55,false},steering=30,suspension={1,0.15,0,0.28,-0.1,0.5,0.3},seat=0.25,damage=0.4,cost=35000,modelFlags=3221227524,handlingFlags=67108865,lights={1,1},animation=1},
-    [13959]={model=560,code="cls63",name="Mercedes-Benz CLS 63 AMG",type="car",mass=1500,turnMass=3000,drag=1.45,com={0,0,-0.2},submerged=75,traction={0.73,0.9,0.5},transmission={5,260,35,30,"rear","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.1,0,0.28,-0.2,0.5,0.3},seat=0.25,damage=0.4,cost=35000,modelFlags=1073752068,handlingFlags=67108867,lights={1,1},animation=0},
-    [13960]={model=445,code="a45",name="Mercedes-Benz A45 S AMG",type="car",mass=1500,turnMass=3000,drag=2.33,com={0,0.1,-0.15},submerged=75,traction={0.82,0.85,0.53},transmission={5,250,58,90,"front","petrol"},brake={10.5,0.52,true},steering=30,suspension={1,0.15,0,0.27,-0.19,0.5,0.3},seat=0.2,damage=0.36,cost=35000,modelFlags=1073752064,handlingFlags=71303168,lights={0,1},animation=0},
-    [13961]={model=426,code="chargersrt",name="Dodge Charger SRT Hellcat",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,44,42.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13962]={model=579,code="tahoeciv",name="Chevrolet Tahoe",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [13963]={model=426,code="taurusciv",name="Ford Taurus",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [13964]={model=579,code="explorerciv",name="Ford Explorer",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [13965]={model=426,code="vicciv",name="Ford Crown Victoria",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [13966]={model=518,code="buccanee_flt",name="Buccaneer FlatOut",type="car",mass=1700,turnMass=4500,drag=2.2,com={0,0.3,0},submerged=70,traction={0.6,0.86,0.54},transmission={4,160,24,15,"rear","petrol"},brake={5,0.52,false},steering=35,suspension={0.8,0.08,0,0.2,-0.2,0.54,0.4},seat=0.3,damage=0.52,cost=19000,modelFlags=1077936132,handlingFlags=4,lights={1,1},animation=1},
-    [13967]={model=527,code="cadrona_flt",name="Cadrona FlatOut",type="car",mass=1200,turnMass=2000,drag=2.2,com={0,0.15,-0.1},submerged=70,traction={0.7,0.86,0.5},transmission={4,160,20,5,"rear","petrol"},brake={8,0.6,false},steering=30,suspension={1.4,0.12,0,0.3,-0.08,0.5,0},seat=0.26,damage=0.5,cost=9000,modelFlags=1073741824,handlingFlags=2,lights={0,0},animation=0},
-    [13968]={model=526,code="fortune_flt",name="Fortune FlatOut",type="car",mass=1700,turnMass=4166.4,drag=2,com={0,0,-0.2},submerged=70,traction={0.7,0.84,0.53},transmission={4,160,20,10,"rear","petrol"},brake={8.17,0.52,false},steering=35,suspension={1.2,0.15,0,0.3,-0.1,0.5,0.25},seat=0.3,damage=0.52,cost=19000,modelFlags=1073741824,handlingFlags=4,lights={1,1},animation=0},
-    [13969]={model=466,code="glendale_flt",name="Glendale FlatOut",type="car",mass=1600,turnMass=4000,drag=2.5,com={0,0,0.05},submerged=75,traction={0.6,0.84,0.52},transmission={5,160,22,15,"rear","petrol"},brake={6.2,0.55,false},steering=30,suspension={0.8,0.07,0,0.35,-0.22,0.5,0.5},seat=0.23,damage=0.4,cost=20000,modelFlags=0,handlingFlags=276824066,lights={1,1},animation=0},
-    [13970]={model=546,code="intruder_flt",name="Intruder FlatOut",type="car",mass=1800,turnMass=4350,drag=2,com={0,0,0},submerged=70,traction={0.7,0.8,0.49},transmission={5,160,18,25,"rear","petrol"},brake={5.4,0.6,false},steering=30,suspension={1,0.09,0,0.32,-0.15,0.54,0},seat=0.26,damage=0.54,cost=19000,modelFlags=0,handlingFlags=2,lights={0,3},animation=0},
-    [13971]={model=517,code="majestic_flt",name="Majestic FlatOut",type="car",mass=1400,turnMass=3267.8,drag=2.2,com={0,0.1,-0.1},submerged=75,traction={0.75,0.8,0.52},transmission={5,165,22,10,"rear","petrol"},brake={7,0.55,false},steering=30,suspension={1.3,0.13,0,0.27,-0.15,0.5,0.3},seat=0.2,damage=0.56,cost=35000,modelFlags=4194304,handlingFlags=272629760,lights={0,1},animation=0},
-    [13972]={model=475,code="sabre_flt",name="Sabre FlatOut",type="car",mass=1700,turnMass=4000,drag=2,com={0,0.1,0},submerged=70,traction={0.7,0.8,0.53},transmission={4,160,24,10,"rear","petrol"},brake={8,0.52,false},steering=35,suspension={1.3,0.08,5,0.3,-0.2,0.5,0.25},seat=0.25,damage=0.52,cost=19000,modelFlags=0,handlingFlags=268435462,lights={1,1},animation=0},
-    [13973]={model=439,code="stallion_flt",name="Stalion FlatOut",type="car",mass=1600,turnMass=3921.3,drag=2,com={0,0,-0.15},submerged=70,traction={0.8,0.75,0.55},transmission={4,160,23,5,"rear","petrol"},brake={8.17,0.52,false},steering=35,suspension={1.2,0.1,0,0.3,-0.2,0.5,0},seat=0.3,damage=0.64,cost=19000,modelFlags=10240,handlingFlags=4,lights={1,1},animation=0},
-    [13974]={model=549,code="tampa_flt",name="Tampa FlatOut",type="car",mass=1700,turnMass=4166.4,drag=2.5,com={0,0.15,0},submerged=70,traction={0.6,0.85,0.52},transmission={4,160,24,10,"rear","petrol"},brake={8.17,0.52,false},steering=35,suspension={0.7,0.08,3,0.3,-0.16,0.5,0.5},seat=0.3,damage=0.52,cost=19000,modelFlags=1073741828,handlingFlags=4,lights={1,1},animation=1},
-    [13975]={model=576,code="tornado_flt",name="Tornado FlatOut",type="car",mass=1700,turnMass=4166.4,drag=2,com={0,-0.1,0.1},submerged=70,traction={0.75,0.75,0.52},transmission={4,160,20,10,"rear","petrol"},brake={6,0.55,false},steering=35,suspension={0.8,0.08,0,0.3,-0.15,0.5,0.25},seat=0.3,damage=0.52,cost=19000,modelFlags=2228224,handlingFlags=33619968,lights={1,1},animation=0},
-    [13976]={model=491,code="virgo_flt",name="Virgo FlatOut",type="car",mass=1700,turnMass=3435.4,drag=2,com={0,0,-0.1},submerged=70,traction={0.7,0.86,0.5},transmission={4,160,18,15,"rear","petrol"},brake={7,0.5,false},steering=32,suspension={0.8,0.1,0,0.31,-0.15,0.5,0.5},seat=0.26,damage=0.85,cost=9000,modelFlags=1073741824,handlingFlags=268435456,lights={0,0},animation=0},
-    [13977]={model=421,code="washing_flt",name="Washington FlatOut",type="car",mass=1850,turnMass=5000,drag=2.2,com={0,0,-0.1},submerged=75,traction={0.75,0.65,0.52},transmission={5,180,21,10,"rear","petrol"},brake={7.5,0.65,false},steering=30,suspension={1,0.2,0,0.27,-0.2,0.5,0.35},seat=0.24,damage=0.6,cost=18000,modelFlags=0,handlingFlags=272629760,lights={1,1},animation=0},
-    [13978]={model=445,code="cheburek",name="Rune Cheburek",type="car",mass=1500,turnMass=3200,drag=2.7,com={0,0.3,-0.15},submerged=75,traction={0.6,0.9,0.5},transmission={5,200,30,25,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.2,0,0.28,-0.1,0.5,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073743872,handlingFlags=2097162,lights={0,1},animation=0},
-    [13979]={model=490,code="escalade22",name="Cadilac Escalade 2022",type="car",mass=3000,turnMass=6000,drag=2.45,com={0,-0.05,-0.2},submerged=80,traction={0.71,0.85,0.5},transmission={5,260,45,1,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.2,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [13980]={model=451,code="lafera",name="Ferrari LaFerrari",type="car",mass=1500,turnMass=3000,drag=1.9,com={0,-0.3,-0.2},submerged=70,traction={0.78,0.86,0.45},transmission={5,270,53,35,"full","petrol"},brake={23,0.51,false},steering=30,suspension={1.2,0.19,0,0.15,-0.2,0.5,0.4},seat=0.17,damage=0.75,cost=95000,modelFlags=1073750020,handlingFlags=12616707,lights={1,1},animation=1},
-    [13981]={model=558,code="sc300",name="Lexus SC 300",type="car",mass=1500,turnMass=3000,drag=2.2,com={0,0.1,-0.3},submerged=75,traction={0.7,0.9,0.48},transmission={5,250,45,20,"rear","petrol"},brake={15,0.45,false},steering=40,suspension={1.2,0.2,0,0.28,-0.1,0.5,0.4},seat=0.25,damage=0.6,cost=35000,modelFlags=3221235712,handlingFlags=67108865,lights={1,1},animation=0},
-    [13982]={model=554,code="holdengts",name="Holden HSV GTS Maloo",type="car",mass=2500,turnMass=3500,drag=2.55,com={0,0,-0.1},submerged=85,traction={0.75,0.8,0.47},transmission={5,250,45,20,"rear","petrol"},brake={15,0.45,false},steering=35,suspension={1.2,0.2,0,0.28,-0.24,0.5,0.4},seat=0.25,damage=0.3,cost=35000,modelFlags=1073750016,handlingFlags=70254592,lights={1,1},animation=0},
-    [13983]={model=526,code="tiburon",name="Hyundai Tiburon",type="car",mass=1500,turnMass=3000,drag=2.1,com={0,0.2,-0.1},submerged=70,traction={0.8,0.95,0.52},transmission={5,250,45,20,"front","petrol"},brake={13,0.8,false},steering=30,suspension={1.2,0.2,0,0.31,-0.15,0.57,0.4},seat=0.26,damage=0.5,cost=9000,modelFlags=1073750016,handlingFlags=1,lights={0,0},animation=0},
-    [13984]={model=541,code="720s",name="McLaren 720s Spider",type="car",mass=1200,turnMass=2400,drag=1.9,com={0,-0.15,-0.2},submerged=70,traction={0.8,0.95,0.48},transmission={5,270,53,35,"rear","petrol"},brake={21,0.58,false},steering=35,suspension={1.2,0.19,0,0.25,-0.1,0.45,0.3},seat=0.15,damage=0.5,cost=105000,modelFlags=3221233668,handlingFlags=2113538,lights={0,0},animation=1},
-    [13985]={model=596,code="chargerls1",name="Dodge Charger LSPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13986]={model=596,code="chargerls2",name="Dodge Charger LSSD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13987]={model=596,code="chargerls3",name="Dodge Charger LSCPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13988]={model=597,code="chargersf1",name="Dodge Charger SFPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13989]={model=597,code="chargersf2",name="Dodge Charger SFPDv2",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13990]={model=597,code="chargersf3",name="Dodge Charger SFSD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13991]={model=598,code="chargerlv1",name="Dodge Charger LVMPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13992]={model=598,code="chargerlv2",name="Dodge Charger NLVPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13993]={model=598,code="chargerlv3",name="Dodge Charger SAHP",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13994]={model=426,code="chargerfbi",name="Dodge Charger FBI",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,0,0},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34.5,33.5,"rear","petrol"},brake={10,0.53,false},steering=37,suspension={1.2,0.15,0,0.28,-0.12,0.55,0.25},seat=0.2,damage=0.2,cost=25000,modelFlags=1073750020,handlingFlags=67108865,lights={0,1},animation=0},
-    [13995]={model=490,code="explorerls1",name="Ford Explorer LSPD",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [13996]={model=490,code="explorerls2",name="Ford Explorer LSSD",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [13997]={model=490,code="explorerls3",name="Ford Explorer LSCPD",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [13998]={model=490,code="explorersf1",name="Ford Explorer SFPD",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [13999]={model=490,code="explorersf2",name="Ford Explorer SFPDv2",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [14000]={model=490,code="explorersf3",name="Ford Explorer SFSD",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [14001]={model=490,code="explorerlv1",name="Ford Explorer LVMPD",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [14002]={model=490,code="explorerlv2",name="Ford Explorer NLVPD",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [14003]={model=490,code="explorerlv3",name="Ford Explorer SAHP",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [14004]={model=490,code="explorerfbi",name="Ford Explorer FBI",type="car",mass=3000,turnMass=5800,drag=1.7,com={0,-0.01,-0.05},submerged=80,traction={0.65,0.8,0.485},transmission={5,260,30,29,"full","petrol"},brake={10,0.5,false},steering=35,suspension={1,0.2,0,0.45,-0.21,0.5,0.25},seat=0.44,damage=0.25,cost=40000,modelFlags=3221233664,handlingFlags=2097152,lights={0,1},animation=0},
-    [14005]={model=596,code="vicls1",name="Ford Crown Victoria LSPD",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14006]={model=596,code="vicls2",name="Ford Crown Victoria LSSD",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14007]={model=596,code="vicls3",name="Ford Crown Victoria LSCPD",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14008]={model=597,code="vicsf1",name="Ford Crown Victoria SFPD",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14009]={model=597,code="vicsf2",name="Ford Crown Victoria SFPDv2",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14010]={model=597,code="vicsf3",name="Ford Crown Victoria SFSD",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14011]={model=598,code="viclv1",name="Ford Crown Victoria LVMPD",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14012]={model=598,code="viclv2",name="Ford Crown Victoria NLVPD",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14013]={model=598,code="viclv3",name="Ford Crown Victoria SAHP",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14014]={model=426,code="vicfbi",name="Ford Crown Victoria FBI",type="car",mass=1600,turnMass=4500,drag=2,com={0,0.3,-0.1},submerged=75,traction={0.75,0.85,0.5},transmission={5,200,25,10,"rear","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.12,0,0.28,-0.12,0.55,0},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097160,lights={0,1},animation=0},
-    [14015]={model=490,code="tahoels1",name="Chevrolet Tahoe LSPD",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14016]={model=490,code="tahoels2",name="Chevrolet Tahoe LSSD",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14017]={model=490,code="tahoels3",name="Chevrolet Tahoe LSCSD",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14018]={model=490,code="tahoesf1",name="Chevrolet Tahoe SFPD",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14019]={model=490,code="tahoesf2",name="Chevrolet Tahoe SFPDv2",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14020]={model=490,code="tahoesf3",name="Chevrolet Tahoe SFSD",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14021]={model=490,code="tahoelv1",name="Chevrolet Tahoe LVMPD",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14022]={model=490,code="tahoelv2",name="Chevrolet Tahoe NLVPD",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14023]={model=490,code="tahoelv3",name="Chevrolet Tahoe SAHP",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14024]={model=490,code="tahoefbi",name="Chevrolet Tahoe FBI",type="car",mass=3000,turnMass=5600,drag=2.5,com={0,0,-0.2},submerged=80,traction={0.75,0.95,0.5},transmission={5,260,40,37,"full","petrol"},brake={10,0.5,true},steering=35,suspension={1,0.2,0,0.45,-0.21,0.45,0.3},seat=0.44,damage=0.35,cost=40000,modelFlags=1073750048,handlingFlags=1065988,lights={0,1},animation=0},
-    [14025]={model=596,code="taurusls1",name="Ford Taurus LSPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14026]={model=596,code="taurusls2",name="Ford Taurus LSSD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14027]={model=596,code="taurusls3",name="Ford Taurus LSCPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14028]={model=597,code="taurussf1",name="Ford Taurus SFPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14029]={model=597,code="taurussf2",name="Ford Taurus SFPDv2",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14030]={model=597,code="taurussf3",name="Ford Taurus SFSD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14031]={model=598,code="tauruslv1",name="Ford Taurus LVMPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14032]={model=598,code="tauruslv2",name="Ford Taurus NLVPD",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14033]={model=598,code="tauruslv3",name="Ford Taurus SAHP",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14034]={model=426,code="taurusfbi",name="Ford Taurus Unmarked",type="car",mass=1600,turnMass=3200,drag=1.8,com={0,-0.01,-0.1},submerged=75,traction={0.8,0.82,0.502},transmission={5,260,34,34,"front","petrol"},brake={10,0.53,false},steering=35,suspension={1,0.15,0,0.28,-0.13,0.55,0.3},seat=0.2,damage=0.24,cost=25000,modelFlags=1073750016,handlingFlags=2097152,lights={0,1},animation=0},
-    [14035]={model=402,code="camarofbi",name="Chevrolet Camaro SS 2006 FBI",type="car",mass=1600,turnMass=4000,drag=2.2,com={0,0.3,-0.15},submerged=85,traction={0.7,0.9,0.45},transmission={5,270,50,5,"rear","petrol"},brake={6,0.55,false},steering=30,suspension={0.8,0.08,0,0.28,-0.24,0.59,0.4},seat=0.25,damage=0.5,cost=110000,modelFlags=10240,handlingFlags=2097152,lights={1,1},animation=0},
-    [14036]={model=521,code="ducatistr",name="Ducati Streetfighter V4S 2024",type="bike",mass=500,turnMass=200,drag=4,com={0,0,0},submerged=103,traction={1.8,0.9,0.48},transmission={5,260,80,13,"rear","petrol"},brake={17,0.5,false},steering=32,suspension={0.65,0.5,0,0.05,-0.11,0.5,0.03},seat=0,damage=0.24,cost=10000,modelFlags=16785408,handlingFlags=0,lights={1,1},animation=4},
-    [14037]={model=586,code="1200rt",name="BMW R1200RT 2014",type="bike",mass=700,turnMass=270,drag=3.7,com={0,-0.1,-0.15},submerged=103,traction={1.7,0.9,0.46},transmission={5,250,70,12,"rear","petrol"},brake={16.5,0.47,false},steering=35,suspension={0.75,0.21,0,0.15,-0.16,0.5,0},seat=0,damage=0.15,cost=10000,modelFlags=16777216,handlingFlags=0,lights={1,1},animation=4},
-    [14038]={model=579,code="rangerover",name="Land Rover Range Rover",type="car",mass=3100,turnMass=6200,drag=2,com={0,0.2,0},submerged=75,traction={0.73,0.88,0.5},transmission={5,260,45,55,"full","petrol"},brake={10,0.6,true},steering=30,suspension={0.85,0.2,0,0.35,-0.17,0.5,0.3},seat=0.44,damage=0.4,cost=35000,modelFlags=1073752064,handlingFlags=70254592,lights={0,1},animation=0},
-    [14039]={model=579,code="roverarm",name="Land Rover Range Rover",type="car",mass=3100,turnMass=6200,drag=2,com={0,0.2,0},submerged=75,traction={0.73,0.88,0.5},transmission={5,260,45,125,"full","petrol"},brake={10,0.6,true},steering=30,suspension={0.85,0.2,0,0.35,-0.17,0.5,0.3},seat=0.44,damage=0.4,cost=35000,modelFlags=1073752064,handlingFlags=70254592,lights={0,1},animation=0},
-    [14040]={model=558,code="eclipse",name="Mitsubishi Eclipse GTS Coupe",type="car",mass=1400,turnMass=2800,drag=1.6,com={0,0.1,-0.2},submerged=75,traction={0.75,0.83,0.53},transmission={5,200,31.2,40,"front","petrol"},brake={10,0.45,false},steering=35,suspension={1,0.15,0,0.28,-0.1,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=3221227520,handlingFlags=67108864,lights={1,1},animation=0},
-    [14041]={model=541,code="wraith",name="Rolls-Royce Wraith",type="car",mass=2000,turnMass=4000,drag=2.35,com={0,-0.15,-0.2},submerged=70,traction={0.83,0.9,0.49},transmission={5,250,60,55,"rear","petrol"},brake={11,0.58,true},steering=35,suspension={0.8,0.2,0,0.25,-0.15,0.51,0.3},seat=0.15,damage=0.5,cost=105000,modelFlags=3221233668,handlingFlags=16384,lights={0,0},animation=1},
-    [14042]={model=562,code="350z",name="Nissan 350Z",type="car",mass=1500,turnMass=4000,drag=1.6,com={0,0.12,-0.15},submerged=75,traction={0.7,0.9,0.53},transmission={5,200,30,30,"rear","petrol"},brake={9,0.5,false},steering=35,suspension={1,0.2,0,0.25,-0.1,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=1073752064,handlingFlags=67108864,lights={1,1},animation=1},
-    [14043]={model=602,code="finikg35",name="Infiniti G35",type="car",mass=1500,turnMass=3400,drag=1.8,com={0,-0.05,-0.15},submerged=75,traction={0.7,0.85,0.48},transmission={5,200,35,85,"rear","petrol"},brake={8,0.5,false},steering=40,suspension={1,0.2,0,0.28,-0.1,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=1073752068,handlingFlags=67108865,lights={1,1},animation=1},
-    [14044]={model=477,code="mazdarx7",name="Mazda RX-7",type="car",mass=1400,turnMass=3000,drag=1.8,com={0,0.2,-0.1},submerged=70,traction={0.7,0.8,0.5},transmission={5,250,37,60,"rear","petrol"},brake={11.1,0.52,false},steering=30,suspension={1,0.2,0,0.2,-0.15,0.5,0.3},seat=0.24,damage=0.6,cost=45000,modelFlags=4,handlingFlags=79708160,lights={1,1},animation=0},
-    [14045]={model=426,code="audiv8",name="Audi V8 D11",type="car",mass=2000,turnMass=4000,drag=1.9,com={0,-0.15,-0.15},submerged=75,traction={0.75,0.75,0.45},transmission={5,200,30,55,"full","petrol"},brake={10,0.5,false},steering=30,suspension={0.7,0.15,0,0.18,-0.18,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=2048,handlingFlags=3145728,lights={1,1},animation=0},
-    [14046]={model=415,code="astondb9",name="Aston Martin DB9",type="car",mass=1700,turnMass=3400,drag=1.8,com={0,-0.15,-0.3},submerged=70,traction={0.8,0.85,0.48},transmission={5,250,40,60,"rear","petrol"},brake={15,0.48,false},steering=37,suspension={1,0.2,0,0.1,-0.15,0.5,0.2},seat=0.4,damage=0.54,cost=105000,modelFlags=3221233668,handlingFlags=0,lights={0,0},animation=1},
-    [14047]={model=429,code="xtype",name="Xtype",type="car",mass=1300,turnMass=2600,drag=2.3,com={0,0,0},submerged=75,traction={0.75,0.85,0.48},transmission={5,220,40,35,"rear","petrol"},brake={15,0.45,false},steering=40,suspension={1.2,0.2,0,0.28,-0.1,0.5,0.3},seat=0.25,damage=0.6,cost=35000,modelFlags=3221235712,handlingFlags=67108864,lights={1,1},animation=0},
-    [14048]={model=562,code="silvia15",name="Nissan Silvia S15",type="car",mass=1500,turnMass=3800,drag=1.7,com={0,0.3,-0.2},submerged=75,traction={0.68,0.9,0.5},transmission={5,250,34,50,"rear","petrol"},brake={10,0.45,false},steering=40,suspension={1,0.2,0,0.3,-0.1,0.5,0.3},seat=0.25,damage=0.55,cost=35000,modelFlags=1073743876,handlingFlags=67108867,lights={1,1},animation=1},
-    [14049]={model=507,code="bmwm8",name="BMW M8 Gran Coupe",type="car",mass=2300,turnMass=4800,drag=2.2,com={0,-0.15,-0.1},submerged=75,traction={0.78,0.8,0.51},transmission={5,256,99,110,"rear","petrol"},brake={18,0.5,true},steering=42,suspension={1,0.22,0,0.27,-0.08,0.5,0.3},seat=0.2,damage=0.35,cost=35000,modelFlags=1073750016,handlingFlags=20971520,lights={0,1},animation=0},
-    [14050]={model=404,code="uazik",name="Rune Kremlin",type="car",mass=1400,turnMass=2800,drag=3,com={0,0,-0.1},submerged=85,traction={0.7,0.8,0.5},transmission={5,160,24,15,"full","diesel"},brake={8,0.5,false},steering=35,suspension={0.9,0.08,0,0.4,-0.2,0.5,0.3},seat=0.18,damage=0.3,cost=25000,modelFlags=2080,handlingFlags=3145728,lights={0,1},animation=0},
+local CONFIG = {
+    DIR = getWorkingDirectory() .. "\\config\\srp_launcher",
+    MIGRATION = "19.12.2026",
 }
+CONFIG.PATH = CONFIG.DIR .. "\\settings.json"
+
+local PANELS = {
+    { id = "player",       label = "Панель игрока" },
+    { id = "vehicle",      label = "Панель транспорта" },
+    { id = "voiceOverlay", label = "Список говорящих" },
+}
+
+local cfg
+
+function getDefaultConfig()
+    return {
+        migration = CONFIG.MIGRATION,
+        panel = {
+            player = { enabled = true },
+            vehicle = { enabled = true },
+            voiceOverlay = { enabled = true },
+        },
+        voiceState = {
+            key = vkeys.VK_Z,
+            micEnabled = true,
+            micAlwaysOn = false,
+            audioEnabled = true,
+            distanceEnabled = true,
+            hearInAfk = false,
+            audioSource = 0,
+        }
+    }
+end
+
+function saveConfig()
+    if not doesDirectoryExist(CONFIG.DIR) then createDirectory(CONFIG.DIR) end
+
+    local f = io.open(CONFIG.PATH, "w")
+    if not f then return end
+    f:write(encodeJson(cfg))
+    f:close()
+end
+
+function loadConfig()
+    local f = io.open(CONFIG.PATH, "r")
+    if f then
+        local ok, data = pcall(decodeJson, f:read("*a"))
+        f:close()
+        if ok and type(data) == "table" and data.migration == CONFIG.MIGRATION then
+            cfg = data
+            return
+        end
+    end
+
+    cfg = getDefaultConfig()
+    saveConfig()
+end
+
+loadConfig()
+
+-- ----------------------------------------------------------------------------
+-- Settings window state
+-- ----------------------------------------------------------------------------
+
+local settingsWindow = imgui.new.bool(false)
+local pickingPttKey = false
+local moving = nil -- { id, pending, backupX, backupY }
+
+local ui = { enabled = {}, voice = {} }
+
+function syncUiFromConfig()
+    for _, p in ipairs(PANELS) do
+        ui.enabled[p.id] = imgui.new.bool(cfg.panel[p.id].enabled)
+    end
+
+    ui.voice.micEnabled = imgui.new.bool(cfg.voiceState.micEnabled)
+    ui.voice.micAlwaysOn = imgui.new.bool(cfg.voiceState.micAlwaysOn)
+    ui.voice.audioEnabled = imgui.new.bool(cfg.voiceState.audioEnabled)
+    ui.voice.hearEveryone = imgui.new.bool(not cfg.voiceState.distanceEnabled)
+    ui.voice.hearInAfk = imgui.new.bool(cfg.voiceState.hearInAfk)
+    ui.voice.loopback = imgui.new.bool(cfg.voiceState.audioSource == 1)
+end
+
+syncUiFromConfig()
+
+function toggleSettings()
+    settingsWindow[0] = not settingsWindow[0]
+    if not settingsWindow[0] then
+        pickingPttKey = false
+        stopMoving(false)
+    end
+end
+
+function startMoving(id)
+    local c = cfg.panel[id]
+    moving = { id = id, pending = true, backupX = c.x, backupY = c.y }
+end
+
+function stopMoving(save)
+    if not moving then return end
+    if save then
+        saveConfig()
+    else
+        local c = cfg.panel[moving.id]
+        c.x, c.y = moving.backupX, moving.backupY
+    end
+    moving = nil
+end
+
+function updateMoving()
+    if not moving then return end
+    if not sampIsLocalPlayerSpawned() then return stopMoving(false) end
+
+    if moving.pending then
+        if not isKeyDown(1) then moving.pending = false end
+    elseif isKeyJustPressed(1) then
+        stopMoving(true)
+    elseif isKeyJustPressed(2) then
+        stopMoving(false)
+    end
+end
+
+function updatePttPicking()
+    if not pickingPttKey then return end
+    if not settingsWindow[0] then pickingPttKey = false return end
+
+    if isKeyJustPressed(vkeys.VK_RETURN) then
+        pickingPttKey = false
+        return
+    end
+
+    for vk = vkeys.VK_BACK, vkeys.VK_OEM_CLEAR do
+        if vk ~= vkeys.VK_SHIFT and vk ~= vkeys.VK_CONTROL and vk ~= vkeys.VK_MENU
+            and vk ~= vkeys.VK_ESCAPE and vk ~= vkeys.VK_RETURN
+            and vkeys.key_names[vk] and isKeyJustPressed(vk) then
+            cfg.voiceState.key = vk
+            saveConfig()
+            pickingPttKey = false
+            return
+        end
+    end
+end
+
+-- ============================================================================
+-- Launcher vehicles
+-- ============================================================================
+
+local VEHICLES_FILE = CONFIG.DIR .. "\\vehicles.json"
+local vehicles = {}
+
+function loadVehicles()
+    local f = io.open(VEHICLES_FILE, "r")
+    if not f then
+        print("[SRP] vehicles.json not found: " .. VEHICLES_FILE)
+        return false
+    end
+    local content = f:read("*a")
+    f:close()
+
+    local ok, list = pcall(decodeJson, content)
+    if not ok or type(list) ~= "table" then
+        print("[SRP] vehicles.json decode error: " .. tostring(list))
+        return false
+    end
+
+    local parsed, count = {}, 0
+    for _, v in pairs(list) do
+        if type(v) == "table" then
+            local id = tonumber(v.id)
+            if id and tonumber(v.model) then
+                parsed[id] = v
+                count = count + 1
+            end
+        end
+    end
+    if count == 0 then
+        print("[SRP] vehicles.json is empty")
+        return false
+    end
+
+    vehicles = parsed
+    print(("[SRP] loaded %d vehicles"):format(count))
+    return true
+end
+
+loadVehicles()
 
 -- ============================================================================
 -- Launcher emulation (SRP)
@@ -188,11 +214,314 @@ end
 
 local launcherType, launcherTexts = {}, {}
 
+function destroyLauncherTexts()
+    for _, t in pairs(launcherTexts) do pcall(sampDestroy3dText, t) end
+    launcherTexts = {}
+end
+
+-- ============================================================================
+-- Voice chat (samp_rp.dll, minimal)
+-- ============================================================================
+
+local voice = require("samp_rp")
+
+local VOICE_RPC_CUSTOM = 223
+local VOICE_RPC_INIT = 14
+
+local VOICE_CURVE_DISTANCE = 35.0
+local VOICE_GAIN_CURVE = {
+    {0.0, 1.0},
+    {0.1, 0.7},
+    {0.6, 0.3},
+    {1.0, 0.0},
+}
+local VOICE_GAIN_EPS = 0.02
+
+local voiceState = {
+    nextTry = 0,
+    enabledByServer = true,
+    anyoneSpeaking = false,
+    failCount = 0,
+    lastState = nil,
+    shutdownSent = false,
+    lastPtt = nil,
+    lastId = nil,
+    spawnedAt = nil,
+    frozen = false,
+    initUnlocked = false,
+    gains = {},
+    suspended = false,
+}
+
+function voiceLog(msg)
+    voice.log(tostring(msg))
+end
+
+function sampev.onTogglePlayerControllable(controllable)
+    voiceState.frozen = not controllable
+end
+
+function canInitVoice(now)
+    if voiceState.initUnlocked then return true end
+    if not voiceState.spawnedAt then return false end
+    if now - voiceState.spawnedAt < 1 then return false end
+    if voiceState.frozen then return false end
+    voiceState.initUnlocked = true
+    return true
+end
+
+function voiceScheduleRetry(reason)
+    voiceState.failCount = voiceState.failCount + 1
+    local delay = math.min(2 ^ voiceState.failCount, 30)
+    voiceState.nextTry = os.clock() + delay
+    voiceLog(("retry in %d s (%s)"):format(delay, tostring(reason)))
+end
+
+function getLocalPlayerIdSafe()
+    local ok, id = sampGetPlayerIdByCharHandle(PLAYER_PED)
+    if ok then return id end
+    return nil
+end
+
+function bsReadFixedString(bs, n)
+    local chars = {}
+    for i = 1, n do
+        local b = raknetBitStreamReadInt8(bs)
+        if b < 0 then b = b + 256 end
+        chars[#chars + 1] = string.char(b)
+    end
+    return table.concat(chars)
+end
+
+function sendVoiceInitRequest()
+    if not sampIsLocalPlayerSpawned() then return false end
+    local bs = raknetNewBitStream()
+    if not bs then
+        voiceLog("raknetNewBitStream failed")
+        return false
+    end
+    raknetBitStreamWriteInt8(bs, VOICE_RPC_CUSTOM)
+    raknetBitStreamWriteInt8(bs, VOICE_RPC_INIT)
+    raknetSendBitStream(bs)
+    raknetDeleteBitStream(bs)
+    voiceLog("init request sent")
+    return true
+end
+
+function onVoiceInitFailed(code)
+    voiceLog("server refused voice init, code=" .. tostring(code))
+    voiceScheduleRetry("init failed")
+end
+
+function onVoiceServerEnable(enabled)
+    voiceState.enabledByServer = enabled and true or false
+    voiceLog("server voice enabled = " .. tostring(voiceState.enabledByServer))
+    if not voiceState.enabledByServer then
+        voice.set_ptt(false)
+        voiceState.lastPtt = false
+    end
+end
+
+function isPlayerSpeaking(id)
+    return voice.is_player_speaking(id)
+end
+
+function getVoiceCurveGain(distance)
+    local t = clamp(distance / VOICE_CURVE_DISTANCE, 0, 1)
+    for i = 2, #VOICE_GAIN_CURVE do
+        local from, to = VOICE_GAIN_CURVE[i - 1], VOICE_GAIN_CURVE[i]
+        if t <= to[1] then
+            local f = (t - from[1]) / (to[1] - from[1])
+            return from[2] + (to[2] - from[2]) * f
+        end
+    end
+    return 0.0
+end
+
+function getPlayerVoicePosition(id)
+    local ok, ped = sampGetCharHandleBySampPlayerId(id)
+    if ok and doesCharExist(ped) then
+        return getCharCoordinates(ped)
+    end
+    local okStreamed, streamedOut, x, y, z = pcall(sampGetStreamedOutPlayerPos, id)
+    if okStreamed and streamedOut then return x, y, z end
+    return nil
+end
+
+function getVoiceDistanceGain(id, camX, camY, camZ)
+    if not cfg.voiceState.distanceEnabled then return 1.0 end
+    local x, y, z = getPlayerVoicePosition(id)
+    if not x then return 0.0 end
+    return getVoiceCurveGain(getDistanceBetweenCoords3d(x, y, z, camX, camY, camZ))
+end
+
+function setVoicePlayerGain(id, gain)
+    local prev = voiceState.gains[id]
+    if prev and math.abs(prev - gain) < VOICE_GAIN_EPS then return end
+    voiceState.gains[id] = gain
+    voice.set_player_gain(id, gain)
+end
+
+function updateVoiceGains()
+    local camX, camY, camZ = getActiveCameraCoordinates()
+    for id = 0, 999 do
+        if sampIsPlayerConnected(id) then
+            setVoicePlayerGain(id, getVoiceDistanceGain(id, camX, camY, camZ))
+        else
+            voiceState.gains[id] = nil
+        end
+    end
+end
+
+function onVoiceInitSuccess(sharedHex, authHex, ip, port)
+    local myId = getLocalPlayerIdSafe() or 0
+    voiceLog(("init response: server %s:%s, my id=%s"):format(tostring(ip), tostring(port), tostring(myId)))
+    local ok, err = voice.init(sharedHex, authHex, ip, port, myId)
+    if not ok then
+        voiceLog("voice.init error: " .. tostring(err))
+        voiceScheduleRetry("init error")
+    else
+        voiceState.lastId = myId
+        voiceState.nextTry = os.clock() + 15
+    end
+end
+
+function canUseVoicePtt()
+    if pickingPttKey then return false end
+    if not cfg.voiceState.micEnabled then return false end
+    if not voiceState.enabledByServer then return false end
+    if isGameWindowForeground and not isGameWindowForeground() then return false end
+    if isPauseMenuActive and isPauseMenuActive() then return false end
+    if sampIsChatInputActive and sampIsChatInputActive() then return false end
+    if sampIsDialogActive and sampIsDialogActive() then return false end
+    if sampIsCursorActive and sampIsCursorActive() then return false end
+    if isSampfuncsConsoleActive and isSampfuncsConsoleActive() then return false end
+    return true
+end
+
+function isGameSuspended()
+    if isGameWindowForeground and not isGameWindowForeground() then return true end
+    if isGamePaused and isGamePaused() then return true end
+    if isPauseMenuActive and isPauseMenuActive() then return true end
+    return false
+end
+
+function getVoiceSuspendState()
+    local suspended = isGameSuspended()
+    if suspended and cfg.voiceState.hearInAfk then
+        return false
+    end
+    return suspended
+end
+
+function updateVoice()
+    local now = os.clock()
+
+    voice.set_afk_listen(cfg.voiceState.hearInAfk)
+
+    if not sampIsLocalPlayerSpawned() then
+        if voiceState.lastPtt then
+            voiceState.lastPtt = false
+            voice.set_ptt(false)
+        end
+        if not voiceState.shutdownSent and voice.get_state() ~= "stopped" then
+            voiceLog("player not spawned -> shutdown")
+            voice.shutdown()
+            voiceState.shutdownSent = true
+            voiceState.lastState = "stopped"
+        end
+        voiceState.nextTry = 0
+        voiceState.failCount = 0
+        voiceState.spawnedAt = nil
+        voiceState.gains = {}
+        return
+    end
+    voiceState.shutdownSent = false
+
+    if not voiceState.spawnedAt then voiceState.spawnedAt = now end
+
+    local suspended = isGameSuspended()
+    local voiceSuspended = getVoiceSuspendState()
+    if voiceSuspended ~= voiceState.suspended then
+        voiceState.suspended = voiceSuspended
+        voice.set_suspended(voiceSuspended)
+        voiceLog("suspended = " .. tostring(voiceSuspended))
+    end
+
+    local state = voice.get_state()
+    if state ~= voiceState.lastState then
+        voiceLog(("state: %s -> %s"):format(tostring(voiceState.lastState), state))
+        if state == "stopped" and (voiceState.lastState == "auth" or voiceState.lastState == "ready") then
+            voiceScheduleRetry("session dropped")
+        end
+        if state == "ready" then
+            voiceState.failCount = 0
+            voiceState.nextTry = 0
+            voiceState.gains = {}
+            voice.set_audio_enabled(cfg.voiceState.audioEnabled)
+            voice.set_audio_source(cfg.voiceState.audioSource)
+        end
+        voiceState.lastState = state
+    end
+
+    if state == "stopped" and now >= voiceState.nextTry and canInitVoice(now) then
+        if sendVoiceInitRequest() then
+            voiceState.nextTry = now + 5
+        else
+            voiceState.nextTry = now + 2
+        end
+    end
+
+    local myId = getLocalPlayerIdSafe()
+    if myId and myId ~= voiceState.lastId then
+        voiceState.lastId = myId
+        voice.set_local_id(myId)
+    end
+
+    local loopback = cfg.voiceState.audioSource == 1
+    local pttActive
+    if cfg.voiceState.micAlwaysOn then
+        local keyDown = isKeyDown(cfg.voiceState.key)
+        if loopback then
+            pttActive = not keyDown
+        else
+            pttActive = canUseVoicePtt() and not keyDown
+        end
+    else
+        if loopback then
+            pttActive = true
+        else
+            pttActive = canUseVoicePtt() and isKeyDown(cfg.voiceState.key)
+        end
+    end
+    local ptt = (state == "ready" and voiceState.enabledByServer and not suspended
+        and cfg.voiceState.micEnabled and pttActive) and true or false
+    if ptt ~= voiceState.lastPtt then
+        voiceState.lastPtt = ptt
+        voice.set_ptt(ptt)
+    end
+
+    if state == "ready" then updateVoiceGains() end
+    voice.tick()
+end
+
+function voiceThread()
+    voiceLog("voice thread started")
+    while true do
+        wait(0)
+        local ok, err = pcall(updateVoice)
+        if not ok then
+            voiceLog("updateVoice error: " .. tostring(err))
+            wait(1000)
+        end
+    end
+end
+
 -- ============================================================================
 -- Launcher state (custom packet 223)
 -- ============================================================================
 
-local launcherData, vehicleData
+local launcherData
 
 function resetLauncherData()
     launcherData = {
@@ -202,136 +531,99 @@ function resetLauncherData()
             hasDisease = false,
             hasFracture = false,
         },
-        vehicle = {
-            fuel = nil,
-            speedLimit = nil,
-        },
-        lastVehicleId = nil,
-        packets = {},
-        latest = {},
+        vehicle = {},
     }
-    vehicleData = {}
 end
 resetLauncherData()
 
-function memoryToHexString(addr, size)
-    local p, bytes = ffi.cast("uint8_t*", addr), {}
-    for i = 0, size - 1 do
-        bytes[#bytes + 1] = string.format("%02X", p[i])
-    end
-    return table.concat(bytes, " ")
-end
-
 function getPlayerCar()
-    local car = storeCarCharIsInNoSave(PLAYER_PED)
-    if car and car ~= 0 then return car end
-end
-
-function getCurrentSampVehicleId()
-    local car = getPlayerCar()
-    if not car then return nil end
-    local ok, id = sampGetVehicleIdByCarHandle(car)
-    if not ok then return nil end
-    launcherData.lastVehicleId = id
-    return id
-end
-
-function clearVehicleState(v)
-    v.fuel = nil
-    v.speedLimit = nil
-end
-
-function ensureVehicleData(sampId)
-    local d = vehicleData[sampId]
-    if not d then
-        d = {}
-        vehicleData[sampId] = d
+    if isCharInAnyCar(PLAYER_PED) then
+        return storeCarCharIsInNoSave(PLAYER_PED)
     end
-
-    local typeId = launcherType[sampId]
-    if typeId and d.launcherId ~= typeId then
-        clearVehicleState(d)
-        d.launcherId = typeId
-    end
-
-    return d
-end
-
-function getActiveVehicleData()
-    local id = getCurrentSampVehicleId() or launcherData.lastVehicleId
-    if not id then return nil end
-    return ensureVehicleData(id)
-end
-
-function setLauncherVehicleField(field, value)
-    launcherData.vehicle[field] = value
-    local d = getActiveVehicleData()
-    if d then d[field] = value end
-end
-
-function addLauncherPacketLog(ptype, subtype, dataPtr, bytes)
-    local entry = {
-        type = ptype,
-        subtype = subtype,
-        hex = memoryToHexString(dataPtr + 1, math.max(bytes - 1, 0)),
-    }
-
-    launcherData.packets[#launcherData.packets + 1] = entry
-    launcherData.latest[ptype] = entry
-    if #launcherData.packets > 100 then
-        table.remove(launcherData.packets, 1)
-    end
+    return nil
 end
 
 function parseLauncherPacket(bs)
-    local dataPtr = raknetBitStreamGetDataPtr(bs)
-    local bytes = raknetBitStreamGetNumberOfBytesUsed(bs)
-
     raknetBitStreamIgnoreBits(bs, 8)
     local ptype = raknetBitStreamReadInt8(bs)
-    local subtype = nil
-
-    if ptype == 2 or ptype == 3 then
-        subtype = raknetBitStreamReadInt8(bs)
-    end
 
     if ptype == 2 then
+        local subtype = raknetBitStreamReadInt8(bs)
         if subtype == 3 then
-            setLauncherVehicleField("fuel", raknetBitStreamReadInt16(bs))
+            launcherData.vehicle.fuel = raknetBitStreamReadInt16(bs)
         elseif subtype == 4 then
-            setLauncherVehicleField("speedLimit", raknetBitStreamReadBool(bs))
+            launcherData.vehicle.speedLimit = raknetBitStreamReadBool(bs)
         end
     elseif ptype == 3 then
-        launcherData.player.hasFracture = bit.band(subtype, 64) ~= 0
-        launcherData.player.hasDisease = bit.band(subtype, 128) ~= 0
+        local flags = raknetBitStreamReadInt8(bs)
+        launcherData.player.hasFracture = bit.band(flags, 64) ~= 0
+        launcherData.player.hasDisease = bit.band(flags, 128) ~= 0
     elseif ptype == 4 then
         launcherData.player.srpCoins = raknetBitStreamReadInt32(bs)
     elseif ptype == 5 then
         launcherData.player.satiety = raknetBitStreamReadInt16(bs)
+    elseif ptype == 14 then
+        local action = raknetBitStreamReadInt8(bs)
+        if action == 0 then
+            local code = raknetBitStreamReadInt8(bs)
+            onVoiceInitFailed(code)
+        elseif action == 1 then
+            local sharedHex = bsReadFixedString(bs, 64)
+            local authHex = bsReadFixedString(bs, 32)
+            local ipSize = raknetBitStreamReadInt8(bs)
+            if ipSize < 0 then ipSize = ipSize + 256 end
+            local ip = bsReadFixedString(bs, ipSize)
+            local port = raknetBitStreamReadInt16(bs)
+            if port < 0 then port = port + 65536 end
+            onVoiceInitSuccess(sharedHex, authHex, ip, port)
+        elseif action == 2 then
+            local enabled = raknetBitStreamReadInt8(bs)
+            onVoiceServerEnable(enabled ~= 0)
+        end
     end
-
-    addLauncherPacketLog(ptype, subtype, dataPtr, bytes)
-end
-
-function processLauncherPacket(bs)
-    local readOffset = raknetBitStreamGetReadOffset(bs)
-    local ok, err = pcall(parseLauncherPacket, bs)
-    raknetBitStreamSetReadOffset(bs, readOffset)
-    if not ok then
-        print("srp_launcher: packet 223 error: " .. tostring(err))
-    end
-end
-
-function resetCurrentVehicleState()
-    clearVehicleState(launcherData.vehicle)
-    local d = vehicleData[launcherData.lastVehicleId]
-    if d then clearVehicleState(d) end
-    launcherData.lastVehicleId = nil
 end
 
 addEventHandler("onReceivePacket", function(id, bs)
     if id ~= 223 then return end
-    processLauncherPacket(bs)
+    local readOffset = raknetBitStreamGetReadOffset(bs)
+    pcall(parseLauncherPacket, bs)
+    raknetBitStreamSetReadOffset(bs, readOffset)
+end)
+
+function setLauncherTag(playerId, enabled)
+    if not sampIsPlayerConnected(playerId) then return end
+    local name = sampGetPlayerNickname(playerId)
+    if enabled then
+        if name:sub(1, 4) == "[L] " or #name > 20 then return end
+        name = "[L] " .. name
+    elseif name:sub(1, 4) == "[L] " then
+        name = name:sub(5)
+    else
+        return
+    end
+
+    local bs = raknetNewBitStream()
+    raknetBitStreamWriteInt16(bs, playerId)
+    raknetBitStreamWriteInt8(bs, #name)
+    raknetBitStreamWriteString(bs, name)
+    raknetBitStreamWriteInt8(bs, 1)
+    raknetEmulRpcReceiveBitStream(11, bs)
+    raknetDeleteBitStream(bs)
+end
+
+addEventHandler("onReceiveRpc", function(rpcId, bs)
+    if rpcId ~= 32 then return end
+    local readOffset = raknetBitStreamGetReadOffset(bs)
+    pcall(function()
+        local bytes = raknetBitStreamGetNumberOfBytesUsed(bs)
+        local dataPtr = raknetBitStreamGetDataPtr(bs)
+        raknetBitStreamSetReadOffset(bs, 0)
+        local playerId = raknetBitStreamReadInt16(bs)
+        local flagsByte = bytes > 50 and tonumber(ffi.cast("uint8_t*", dataPtr + 1)[49]) or 0
+        local hasLauncher = bit.band(flagsByte, 0x01) ~= 0
+        setLauncherTag(playerId, hasLauncher)
+    end)
+    raknetBitStreamSetReadOffset(bs, readOffset)
 end)
 
 function createLauncherText(id, typeId, name)
@@ -347,17 +639,19 @@ function createLauncherText(id, typeId, name)
     end
 end
 
+function spawnLauncherText(id, typeId)
+    local info = vehicles[typeId]
+    lua_thread.create(createLauncherText, id, typeId, info and info.name or "Unknown launcher vehicle")
+end
+
 function sampev.onVehicleStreamIn(id, data)
     if data.type <= 611 then
         launcherType[id] = nil
-        local d = vehicleData[id]
-        if d then d.launcherId = nil end
         return
     end
     local info = vehicles[data.type]
     launcherType[id] = data.type
-    ensureVehicleData(id)
-    lua_thread.create(createLauncherText, id, data.type, info and info.name or "Unknown launcher vehicle")
+    spawnLauncherText(id, data.type)
     data.type = info and info.model or 579
     return {id, data}
 end
@@ -371,23 +665,24 @@ function sampev.onVehicleStreamOut(id)
 end
 
 function sampev.onInitGame()
-    launcherType, launcherTexts = {}, {}
+    destroyLauncherTexts()
+    launcherType = {}
     resetLauncherData()
+    voiceState.spawnedAt = nil
+    voiceState.frozen = false
+    voiceState.initUnlocked = false
+    voiceState.gains = {}
 end
 
-local CFG = {
-    player  = { anchor = "tr", x = 26,  y = 340 },
-    vehicle = { anchor = "br", x = 26,  y = 26 },
-    speedMultiplier = 2.0,
+local CONST = {
     fontName = "Arial",
     satietyMax = 100,
-    satietyBlink = 5,
     fuelMax = 200,
     fuelBlink = 20,
     hpMin = 300,
     hpMax = 1000,
     minScale = 0.75,
-    hideWhenPaused = true,
+    nametagDistance = VOICE_CURVE_DISTANCE,
 }
 
 local HUD_ICON_B64 = {}
@@ -407,13 +702,14 @@ local COL = {
     green    = 0xFF4ADE80,
     fracture = 0xFFFF6B6B,
     disease  = 0xFFB794F6,
+    mic      = 0xFF4ADE80,
     engine   = 0xFF4ADE80,
     locked   = 0xFFFBBF24,
     limiter  = 0xFF38BDF8,
 }
 
 local HUD = {
-    tex = {}, texData = {}, fonts = {},
+    tex = {}, fonts = {},
     scale = 0, sh = 0,
     ox = 0, oy = 0, S = 1, alpha = 1,
     vis = 0, lastClock = nil,
@@ -487,16 +783,10 @@ function fmtInt(n)
     return (n < 0 and "-" or "") .. s
 end
 
-function pick(a, b)
-    if a ~= nil then return a end
-    return b
-end
-
 function loadTextures()
     for name, b64 in pairs(HUD_ICON_B64) do
         if not HUD.tex[name] then
             local data = b64decode(b64)
-            HUD.texData[name] = data
             local ok, t = pcall(renderLoadTextureFromFileInMemory, memory.strptr(data), #data)
             if ok and t then HUD.tex[name] = t end
         end
@@ -512,10 +802,11 @@ end
 
 function buildFonts(S)
     releaseFonts()
-    local name = CFG.fontName
+    local name = CONST.fontName
     HUD.fonts.speed = renderCreateFont(name, math.floor(27 * S + 0.5), 1)
     HUD.fonts.val   = renderCreateFont(name, math.floor(11 * S + 0.5), 1)
     HUD.fonts.lbl   = renderCreateFont(name, math.floor(7.5 * S + 0.5), 1)
+    HUD.fonts.voice = renderCreateFont(name, math.floor(10 * S + 0.5), 1)
 end
 
 function X(v) return math.floor(HUD.ox + v * HUD.S + 0.5) end
@@ -570,8 +861,6 @@ function text(font, s, x, y, c, align)
     local px, py = X(x), Y(y)
     if align == "r" then
         px = px - renderGetFontDrawTextLength(font, s)
-    elseif align == "c" then
-        px = px - math.floor(renderGetFontDrawTextLength(font, s) / 2)
     end
     local so = math.max(1, math.floor(HUD.S + 0.5))
     renderFontDrawText(font, s, px + so, py + so, fade(0x99000000))
@@ -586,12 +875,16 @@ function bar(x, y, w, h, frac, c)
     end
 end
 
-function chip(x, y, size, name, active, color, glow)
-    local bg = active and mulAlpha(color, 0.20 * (glow or 1)) or COL.chipIdle
+function chip(x, y, size, name, active, color)
+    local bg = active and mulAlpha(color, 0.20) or COL.chipIdle
     roundRect(x, y, size, size, size * 0.3, bg)
     local isz = size * 0.58
-    icon(name, x + (size - isz) / 2, y + (size - isz) / 2, isz,
-        active and mulAlpha(color, glow or 1) or COL.off)
+    icon(name, x + (size - isz) / 2, y + (size - isz) / 2, isz, active and color or COL.dim)
+end
+
+function strikeThrough(x, y, size)
+    renderDrawLine(X(x + size * 0.28), Y(y + size * 0.72), X(x + size * 0.72), Y(y + size * 0.28),
+        math.max(2, 2 * HUD.S), fade(0xFFFF5C66))
 end
 
 function panelBackground(w, h)
@@ -599,13 +892,21 @@ function panelBackground(w, h)
     roundRect(1, 1, w - 2, h - 2, 11, COL.bg)
 end
 
-function placePanel(cfg, w, h, sw, sh)
+function placePanel(id, w, h, sw, sh, defaultOX, defaultOY)
     local S = HUD.S
+    local c = cfg.panel[id]
     local pw, ph = math.floor(w * S + 0.5), math.floor(h * S + 0.5)
-    local mx, my = math.floor(cfg.x * S + 0.5), math.floor(cfg.y * S + 0.5)
-    local a = cfg.anchor
-    local ox = (a == "br" or a == "tr") and (sw - mx - pw) or mx
-    local oy = (a == "bl" or a == "br") and (sh - my - ph) or my
+
+    if moving and moving.id == id and not moving.pending then
+        local cx, cy = getCursorPos()
+        c.x = math.floor(clamp(cx - pw / 2, 0, math.max(0, sw - pw)) / S + 0.5)
+        c.y = math.floor(clamp(cy - ph / 2, 0, math.max(0, sh - ph)) / S + 0.5)
+    end
+
+    local ox = c.x ~= nil and math.floor(c.x * S + 0.5) or defaultOX
+    local oy = c.y ~= nil and math.floor(c.y * S + 0.5) or defaultOY
+    if c.x ~= nil then ox = clamp(ox, 0, math.max(0, sw - pw)) end
+    if c.y ~= nil then oy = clamp(oy, 0, math.max(0, sh - ph)) end
     return ox, oy
 end
 
@@ -618,7 +919,7 @@ function drawPlayerPanel(sw, sh, dt)
     local fv, fl = HUD.fonts.val, HUD.fonts.lbl
     local valH, lblH = fontH(fv), fontH(fl)
 
-    local pad, gap, panelH = 14, 16, 48
+    local pad, gap, panelH = 12, 12, 48
     local icoS = 22
     local coinsStr = p.srpCoins ~= nil and fmtInt(p.srpCoins) or "--"
     local coinsLbl = "SRP COINS"
@@ -626,10 +927,15 @@ function drawPlayerPanel(sw, sh, dt)
     local satBarW = 64
     local satW = icoS + 9 + satBarW
     local chipS, chipGap = 30, 6
-    local statusW = chipS * 2 + chipGap
-    local panelW = pad + coinW + gap + 1 + gap + satW + gap + 1 + gap + statusW + pad
+    local statusCount = (p.hasFracture and 1 or 0) + (p.hasDisease and 1 or 0)
+    local statusW = statusCount > 0 and (chipS * statusCount + chipGap * (statusCount - 1)) or 0
+    local voiceW = chipS * 2 + chipGap
+    local panelW = pad + coinW + gap + 1 + gap + satW + gap + 1 + gap + voiceW + pad
+    if statusCount > 0 then panelW = panelW + gap + 1 + gap + statusW end
 
-    HUD.ox, HUD.oy = placePanel(CFG.player, panelW, panelH, sw, sh)
+    local defaultOX = sw - math.floor(26 * HUD.S + 0.5) - math.floor(panelW * HUD.S + 0.5)
+    local defaultOY = math.floor(340 * HUD.S + 0.5)
+    HUD.ox, HUD.oy = placePanel("player", panelW, panelH, sw, sh, defaultOX, defaultOY)
     panelBackground(panelW, panelH)
 
     local textBlockH = valH + lblH - 2
@@ -643,11 +949,10 @@ function drawPlayerPanel(sw, sh, dt)
     fillBox(x, 12, 1, panelH - 24, COL.divider)
     x = x + 1 + gap
 
-    local satFrac = p.satiety ~= nil and clamp(p.satiety / CFG.satietyMax, 0, 1) or 0
+    local satFrac = p.satiety ~= nil and clamp(p.satiety / CONST.satietyMax, 0, 1) or 0
     HUD.sat = HUD.sat + (satFrac - HUD.sat) * (1 - math.exp(-dt * 8))
     local satCol = p.satiety ~= nil and levelColor(HUD.sat) or COL.off
-    local satGlow = (p.satiety ~= nil and p.satiety <= CFG.satietyBlink) and pulse(7, 0.2) or 1
-    icon("food", x, (panelH - icoS) / 2, icoS, mulAlpha(satCol, satGlow))
+    icon("food", x, (panelH - icoS) / 2, icoS, satCol)
     text(fv, p.satiety ~= nil and tostring(p.satiety) or "--", x + icoS + 9, ty, COL.text)
     bar(x + icoS + 9, ty + valH + 3, satBarW, 5, HUD.sat, satCol)
     x = x + satW + gap
@@ -655,8 +960,25 @@ function drawPlayerPanel(sw, sh, dt)
     x = x + 1 + gap
 
     local cy = (panelH - chipS) / 2
-    chip(x, cy, chipS, "bone", p.hasFracture, COL.fracture, p.hasFracture and pulse(5, 0.7) or 1)
-    chip(x + chipS + chipGap, cy, chipS, "virus", p.hasDisease, COL.disease, p.hasDisease and pulse(5, 0.7) or 1)
+    chip(x, cy, chipS, "audio", voiceState.anyoneSpeaking, COL.mic)
+    if not cfg.voiceState.audioEnabled then strikeThrough(x, cy, chipS) end
+    x = x + chipS + chipGap
+    chip(x, cy, chipS, "mic", voiceState.lastPtt, COL.mic)
+    if not cfg.voiceState.micEnabled then strikeThrough(x, cy, chipS) end
+    x = x + chipS
+
+    if statusCount > 0 then
+        x = x + gap
+        fillBox(x, 12, 1, panelH - 24, COL.divider)
+        x = x + 1 + gap
+        if p.hasFracture then
+            chip(x, cy, chipS, "bone", true, COL.fracture)
+            x = x + chipS + chipGap
+        end
+        if p.hasDisease then
+            chip(x, cy, chipS, "virus", true, COL.disease)
+        end
+    end
 end
 
 -- ----------------------------------------------------------------------------
@@ -667,18 +989,15 @@ function readVehicleState()
     local car = getPlayerCar()
     if not car then return nil end
 
-    local sampId = getCurrentSampVehicleId()
-    local d = sampId and ensureVehicleData(sampId) or nil
-    local lv = launcherData.vehicle
-
     return {
-        key        = sampId or car,
-        fuel       = pick(d and d.fuel, lv.fuel),
+        key        = car,
+        fuel       = launcherData.vehicle.fuel,
+        speedLimit = launcherData.vehicle.speedLimit,
         locked     = getCarDoorLockStatus(car) ~= 0,
-        speedLimit = pick(d and d.speedLimit, lv.speedLimit),
-        speed      = math.floor(getCarSpeed(car) * CFG.speedMultiplier + 0.5),
+        speed      = math.floor(getCarSpeed(car) * 2.0 + 0.5),
         hp         = getCarHealth(car),
         engine     = isCarEngineOn(car),
+        isDriver   = getDriverOfCar(car) == PLAYER_PED
     }
 end
 
@@ -712,12 +1031,14 @@ function drawVehiclePanel(sw, sh, dt, st)
     local dx = pad + leftW + 16
     local panelW = dx + 1 + 16 + rightW + pad
 
-    HUD.ox, HUD.oy = placePanel(CFG.vehicle, panelW, panelH, sw, sh)
+    local defaultOX = sw - math.floor(26 * HUD.S + 0.5) - math.floor(panelW * HUD.S + 0.5)
+    local defaultOY = sh - math.floor(26 * HUD.S + 0.5) - math.floor(panelH * HUD.S + 0.5)
+    HUD.ox, HUD.oy = placePanel("vehicle", panelW, panelH, sw, sh, defaultOX, defaultOY)
     HUD.oy = HUD.oy + math.floor((1 - HUD.vis) * 14 * HUD.S + 0.5)
     panelBackground(panelW, panelH)
 
-    local fuelFrac = st.fuel ~= nil and clamp(st.fuel / CFG.fuelMax, 0, 1) or 0
-    local hpFrac   = clamp((st.hp - CFG.hpMin) / (CFG.hpMax - CFG.hpMin), 0, 1)
+    local fuelFrac = st.fuel ~= nil and clamp(st.fuel / CONST.fuelMax, 0, 1) or 0
+    local hpFrac   = clamp((st.hp - CONST.hpMin) / (CONST.hpMax - CONST.hpMin), 0, 1)
     if HUD.vehKey ~= st.key then
         HUD.vehKey = st.key
         HUD.fuel, HUD.hp = fuelFrac, hpFrac
@@ -731,9 +1052,9 @@ function drawVehiclePanel(sw, sh, dt, st)
     text(fl, "KM/H", pad + numW + 5, sy + speedH * 0.79 - lblH * 0.79, COL.dim)
 
     local cy = panelH - pad - cs + 2
-    chip(pad,                 cy, cs, "engine", st.engine == true, COL.engine)
-    chip(pad + (cs + cg),     cy, cs, st.locked == true and "lock" or "unlock", st.locked == true, COL.locked)
-    chip(pad + (cs + cg) * 2, cy, cs, "gauge", st.speedLimit == true, COL.limiter)
+    chip(pad,                 cy, cs, "engine", st.engine, COL.engine)
+    chip(pad + (cs + cg),     cy, cs, st.locked and "lock" or "unlock", st.locked, COL.locked)
+    chip(pad + (cs + cg) * 2, cy, cs, "gauge", st.speedLimit, COL.limiter)
 
     fillBox(dx, 14, 1, panelH - 28, COL.divider)
 
@@ -741,11 +1062,11 @@ function drawVehiclePanel(sw, sh, dt, st)
     local top = (panelH - rightH) / 2
 
     local fuelCol = st.fuel ~= nil and levelColor(HUD.fuel) or COL.off
-    local fuelGlow = (st.fuel ~= nil and st.fuel <= CFG.fuelBlink) and pulse(7, 0.2) or 1
+    local fuelGlow = (st.fuel ~= nil and st.fuel <= CONST.fuelBlink) and pulse(7, 0.2) or 1
     drawVehicleRow(rx, top, rightW, "fuel", "FUEL", st.fuel ~= nil and (tostring(st.fuel) .. " L") or "--", HUD.fuel, fuelCol, fuelGlow)
 
     local hpCol = levelColor(HUD.hp)
-    local hpGlow = st.hp <= CFG.hpMin and pulse(7, 0.2) or 1
+    local hpGlow = st.hp <= CONST.hpMin and pulse(7, 0.2) or 1
     drawVehicleRow(rx, top + rowH + rowGap, rightW, "wrench", "HP", tostring(math.floor(st.hp + 0.5)), HUD.hp, hpCol, hpGlow)
 end
 
@@ -753,9 +1074,73 @@ end
 -- Main loop HUD
 -- ----------------------------------------------------------------------------
 
+function drawVoiceOverlay(names, sw, sh)
+    if #names == 0 then return end
+    local font = HUD.fonts.voice
+    local lineH = math.max(18, fontH(font) + 4)
+    local iconS = lineH * 0.72
+
+    local maxW = 0
+    for _, name in ipairs(names) do maxW = math.max(maxW, textW(font, name)) end
+    local boxH = #names * lineH + 6
+    local panelW = iconS + maxW + 18
+
+    local defaultOX = math.floor(420 * HUD.S + 0.5)
+    local defaultOY = sh - math.floor(80 * HUD.S + 0.5) - math.floor(boxH * HUD.S + 0.5)
+    HUD.ox, HUD.oy = placePanel("voiceOverlay", panelW, boxH, sw, sh, defaultOX, defaultOY)
+    fillBox(0, 0, panelW, boxH, 0x8C0E1118)
+
+    for i, name in ipairs(names) do
+        local y = 3 + (i - 1) * lineH
+        icon("mic", 6, y + (lineH - iconS) / 2, iconS, COL.mic)
+        text(font, name, iconS + 12, y + (lineH - fontH(font)) / 2, COL.text)
+    end
+end
+
+local VOICE_DEMO_NAMES = { "Nick_Name [0]", "Another_Nick [12]", "John_Doe [15]", "Vasya_Pupkin [228]" }
+
+function drawNametagOverlays(sw, sh)
+    voiceState.anyoneSpeaking = false
+    local speakers = {}
+    local showOverlay = cfg.panel.voiceOverlay.enabled or (moving and moving.id == "voiceOverlay")
+    local mic = HUD.tex.icon_mic
+    local size = math.max(12, math.floor(sh * 0.018 + 0.5))
+    local camX, camY, camZ = getActiveCameraCoordinates()
+
+    for id = 0, 999 do
+        if sampIsPlayerConnected(id) and isPlayerSpeaking(id)
+            and getVoiceDistanceGain(id, camX, camY, camZ) >= 0.01 then
+            voiceState.anyoneSpeaking = true
+            if showOverlay and #speakers < 5 then
+                speakers[#speakers + 1] = sampGetPlayerNickname(id) .. " [" .. tostring(id) .. "]"
+            end
+            local ok, ped = sampGetCharHandleBySampPlayerId(id)
+            if mic and ok and doesCharExist(ped) and isCharOnScreen(ped) then
+                local x, y, z = getCharCoordinates(ped)
+                local dx, dy, dz = x - camX, y - camY, z - camZ
+                if dx * dx + dy * dy + dz * dz <= CONST.nametagDistance * CONST.nametagDistance
+                    and isLineOfSightClear(camX, camY, camZ, x, y, z + 0.8, true, false, false, true, false) then
+                    local sx, sy = convert3DCoordsToScreen(x, y, z + 1.05)
+                    renderDrawTexture(mic, math.floor(sx - size / 2 + 0.5), math.floor(sy - size - 19 + 0.5), size, size, 0, COL.mic)
+                end
+            end
+        end
+    end
+
+    if showOverlay then
+        if #speakers == 0 and moving and moving.id == "voiceOverlay" then speakers = VOICE_DEMO_NAMES end
+        drawVoiceOverlay(speakers, sw, sh)
+    end
+end
+
+local DEMO_VEHICLE = {
+    key = -1, fuel = 120, speedLimit = true, locked = false,
+    speed = 87, hp = 850, engine = true, isDriver = true,
+}
+
 function drawHud()
     local sw, sh = getScreenResolution()
-    local S = math.max(sh / 1080, CFG.minScale)
+    local S = math.max(sh / 1080, CONST.minScale)
     if HUD.sh ~= sh or HUD.scale ~= S then
         HUD.sh, HUD.scale = sh, S
         buildFonts(S)
@@ -766,19 +1151,30 @@ function drawHud()
     local dt = clamp(now - (HUD.lastClock or now), 0, 0.1)
     HUD.lastClock = now
 
-    if not sampIsLocalPlayerSpawned() or (CFG.hideWhenPaused and isGamePaused()) then return end
+    if not sampIsLocalPlayerSpawned() or isGamePaused() then return end
+
+    local movingId = moving and moving.id
 
     HUD.alpha = 1
-    drawPlayerPanel(sw, sh, dt)
+    if cfg.panel.player.enabled or movingId == "player" then
+        drawPlayerPanel(sw, sh, dt)
+    end
 
-    local st = isCharInAnyCar(PLAYER_PED) and readVehicleState() or nil
-    if st then HUD.veh = st end
-    HUD.vis = clamp(HUD.vis + (st and dt or -dt) * 6, 0, 1)
-    if HUD.vis > 0.01 and HUD.veh then
+    local st = readVehicleState()
+    local isDriver = st and st.isDriver
+    if isDriver then HUD.veh = st end
+    local showVehicle = isDriver or movingId == "vehicle"
+    HUD.vis = clamp(HUD.vis + (showVehicle and dt or -dt) * 6, 0, 1)
+
+    local vehSt = HUD.veh
+    if movingId == "vehicle" and not isDriver then vehSt = DEMO_VEHICLE end
+    if (cfg.panel.vehicle.enabled or movingId == "vehicle") and HUD.vis > 0.01 and vehSt then
         HUD.alpha = HUD.vis
-        drawVehiclePanel(sw, sh, dt, HUD.veh)
+        drawVehiclePanel(sw, sh, dt, vehSt)
         HUD.alpha = 1
     end
+
+    drawNametagOverlays(sw, sh)
 end
 
 function hudThread()
@@ -786,20 +1182,36 @@ function hudThread()
     loadTextures()
     while true do
         wait(0)
+        if HUD.reloadTextures then
+            HUD.reloadTextures = false
+            loadTextures()
+        end
         local ok, err = pcall(drawHud)
         if not ok and err ~= HUD.lastError then
             HUD.lastError = err
-            print("srp_launcher HUD error: " .. tostring(err))
+            print("HUD error: " .. tostring(err))
         end
+    end
+end
+
+function releaseTextures()
+    for name, t in pairs(HUD.tex) do
+        pcall(renderReleaseTexture, t)
+        HUD.tex[name] = nil
     end
 end
 
 function hudCleanup()
     releaseFonts()
-    for name, t in pairs(HUD.tex) do
-        pcall(renderReleaseTexture, t)
-        HUD.tex[name] = nil
-    end
+    releaseTextures()
+end
+
+function onD3DDeviceLost()
+    releaseTextures()
+end
+
+function onD3DDeviceReset()
+    HUD.reloadTextures = true
 end
 
 -- ============================================================================
@@ -1035,6 +1447,206 @@ function tryApply(car)
 end
 
 -- ============================================================================
+-- State persistence (survives script reload)
+-- ============================================================================
+
+pcall(ffi.cdef, [[ unsigned long __stdcall GetCurrentProcessId(void); ]])
+
+local STATE_FILE = getWorkingDirectory() .. "\\config\\srp_launcher_state.json"
+
+function sessionKey()
+    local ip, port = sampGetCurrentServerAddress()
+    return ("%d|%s:%d"):format(tonumber(ffi.C.GetCurrentProcessId()), ip, port)
+end
+
+function saveState()
+    local state = {
+        key = sessionKey(),
+        player = launcherData.player,
+        vehicle = launcherData.vehicle,
+        vehicles = {},
+    }
+    for id, typeId in pairs(launcherType) do
+        state.vehicles[tostring(id)] = { type = typeId }
+    end
+    local f = io.open(STATE_FILE, "w")
+    if f then
+        f:write(encodeJson(state))
+        f:close()
+    end
+end
+
+function loadState()
+    local f = io.open(STATE_FILE, "r")
+    if not f then return end
+    local ok, state = pcall(decodeJson, f:read("*a"))
+    f:close()
+    os.remove(STATE_FILE)
+    if not ok or type(state) ~= "table" or state.key ~= sessionKey() then return end
+
+    launcherData.player = state.player or launcherData.player
+    launcherData.vehicle = state.vehicle or {}
+    for sid, v in pairs(state.vehicles or {}) do
+        local id = tonumber(sid)
+        if sampGetCarHandleBySampVehicleId(id) then
+            launcherType[id] = v.type
+            spawnLauncherText(id, v.type)
+        end
+    end
+end
+
+-- ============================================================================
+-- Mimgui
+-- ============================================================================
+
+function onWindowMessage(msg, wparam)
+    if msg ~= 0x100 or wparam ~= vkeys.VK_ESCAPE then return end
+
+    if moving then
+        consumeWindowMessage(true)
+        stopMoving(false)
+    elseif settingsWindow[0] then
+        consumeWindowMessage(true)
+        if pickingPttKey then
+            pickingPttKey = false
+        else
+            settingsWindow[0] = false
+        end
+    end
+end
+
+imgui.OnInitialize(function()
+    imgui.GetIO().IniFilename = nil
+end)
+
+local WINDOW_WIDTH = 390
+
+function drawPanelSettings(p)
+    local c = cfg.panel[p.id]
+
+    if imgui.Checkbox(p.label .. "##en_" .. p.id, ui.enabled[p.id]) then
+        c.enabled = ui.enabled[p.id][0]
+        saveConfig()
+    end
+
+    if c.x ~= nil then
+        imgui.SameLine(236)
+        if imgui.Button("Сброс##rst_" .. p.id) then
+            c.x, c.y = nil, nil
+            saveConfig()
+        end
+    end
+
+    imgui.SameLine(290)
+    if imgui.Button("Переместить##mv_" .. p.id) then
+        startMoving(p.id)
+    end
+end
+
+function drawVoiceSettings()
+    if imgui.Checkbox("Микрофон", ui.voice.micEnabled) then
+        cfg.voiceState.micEnabled = ui.voice.micEnabled[0]
+        if not cfg.voiceState.micEnabled then
+            voiceState.lastPtt = false
+            voice.set_ptt(false)
+        end
+        saveConfig()
+    end
+    if imgui.IsItemHovered() then
+        imgui.SetTooltip("Разрешает передачу голоса в войс-чат.\nЕсли выключено, микрофон не будет активироваться\nни клавишей, ни режимом 'Включить микрофон'.")
+    end
+
+    if imgui.Checkbox("Звук", ui.voice.audioEnabled) then
+        cfg.voiceState.audioEnabled = ui.voice.audioEnabled[0]
+        voice.set_audio_enabled(cfg.voiceState.audioEnabled)
+        saveConfig()
+    end
+    if imgui.IsItemHovered() then
+        imgui.SetTooltip("Включает или выключает звук голосового чата.")
+    end
+
+    if imgui.Checkbox("Звук твоего ПК в voice", ui.voice.loopback) then
+        cfg.voiceState.audioSource = ui.voice.loopback[0] and 1 or 0
+        voice.set_audio_source(cfg.voiceState.audioSource)
+        voiceLog("audio source = " .. tostring(cfg.voiceState.audioSource))
+        saveConfig()
+    end
+    if imgui.IsItemHovered() then
+        imgui.SetTooltip("Передаёт в войс звук с твоего ПК вместо микрофона.\nГлушит войс от других")
+    end
+
+    if imgui.Checkbox("Слышать всех в зоне стрима", ui.voice.hearEveryone) then
+        cfg.voiceState.distanceEnabled = not ui.voice.hearEveryone[0]
+        saveConfig()
+    end
+    if imgui.IsItemHovered() then
+        imgui.SetTooltip("Отключает ограничение по расстоянию:\nбудешь слышать всех игроков в зоне стрима на полной громкости.")
+    end
+
+    if imgui.Checkbox("Слышать voice в AFK", ui.voice.hearInAfk) then
+        cfg.voiceState.hearInAfk = ui.voice.hearInAfk[0]
+        voice.set_afk_listen(cfg.voiceState.hearInAfk)
+        saveConfig()
+    end
+    if imgui.IsItemHovered() then
+        imgui.SetTooltip("Позволяет слышать голосовой чат,\nкогда игра свёрнута или находится в паузе/AFK.")
+    end
+
+    if imgui.Checkbox("Включить микрофон", ui.voice.micAlwaysOn) then
+        cfg.voiceState.micAlwaysOn = ui.voice.micAlwaysOn[0]
+        saveConfig()
+    end
+    if imgui.IsItemHovered() then
+        imgui.SetTooltip("Если включено: микрофон работает постоянно,\nа выбранная клавиша временно выключает его (режим mute).\nЕсли выключено: микрофон работает только\nпри удержании выбранной клавиши (режим push-to-talk).")
+    end
+    imgui.SameLine(290)
+    local keyName = vkeys.id_to_name(cfg.voiceState.key) or tostring(cfg.voiceState.key)
+    if imgui.Button((pickingPttKey and "..." or keyName) .. "##ptt_key", imgui.ImVec2(90, 0)) then
+        pickingPttKey = not pickingPttKey
+    end
+end
+
+imgui.OnFrame(
+    function() return settingsWindow[0] and not moving end,
+    function()
+        local sw, sh = getScreenResolution()
+        imgui.SetNextWindowPos(imgui.ImVec2(sw / 2, sh / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
+        imgui.SetNextWindowSizeConstraints(imgui.ImVec2(WINDOW_WIDTH, 0), imgui.ImVec2(WINDOW_WIDTH, 1000))
+
+        imgui.Begin("SRP Launcher", settingsWindow, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.AlwaysAutoResize)
+
+        imgui.Text("Панели")
+        imgui.Separator()
+        for _, p in ipairs(PANELS) do
+            drawPanelSettings(p)
+        end
+
+        imgui.Spacing()
+        imgui.Text("Войс")
+        imgui.Separator()
+        drawVoiceSettings()
+
+        imgui.End()
+    end
+)
+
+imgui.OnFrame(
+    function() return moving ~= nil end,
+    function()
+        if not moving then return end
+        local sw, sh = getScreenResolution()
+        imgui.SetNextWindowPos(imgui.ImVec2(sw / 2, sh - 40), imgui.Cond.Always, imgui.ImVec2(0.5, 0))
+
+        local flags = imgui.WindowFlags.NoDecoration + imgui.WindowFlags.NoInputs
+            + imgui.WindowFlags.NoFocusOnAppearing + imgui.WindowFlags.NoBringToFrontOnFocus
+            + imgui.WindowFlags.AlwaysAutoResize
+        imgui.Begin("##srp_move_hint", nil, flags)
+        imgui.Text(moving.pending and "Отпустите ЛКМ..." or "ЛКМ - сохранить позицию   |   ПКМ / Esc - отмена")
+        imgui.End()
+    end
+)
+
+-- ============================================================================
 -- Main
 -- ============================================================================
 
@@ -1049,19 +1661,30 @@ function main()
         return
     end
 
-    lua_thread.create(hudThread)
+    sampRegisterChatCommand("srp", toggleSettings)
+    voice.set_audio_source(cfg.voiceState.audioSource)
+    voice.set_afk_listen(cfg.voiceState.hearInAfk)
 
-    local failedCar, lastCar = nil, nil
+    pcall(loadState)
+
+    lua_thread.create(hudThread)
+    lua_thread.create(voiceThread)
+
+    local failedCar = nil
+    local lastCar = getPlayerCar()
 
     while true do
         wait(0)
 
-        local car = isCharInAnyCar(PLAYER_PED) and getPlayerCar() or nil
+        updatePttPicking()
+        updateMoving()
+
+        local car = getPlayerCar()
 
         if active and active.car ~= car then pcall(restore) end
 
         if car ~= lastCar then
-            resetCurrentVehicleState()
+            launcherData.vehicle = {}
             if car then
                 HUD.vehKey = nil
                 HUD.vis = 0
@@ -1084,9 +1707,11 @@ end
 
 function onScriptTerminate(script, quitGame)
     if script ~= thisScript() or quitGame then return end
+    pcall(saveState)
+    voice.destroy()
     pcall(restore)
     pcall(hudCleanup)
-    for _, t in pairs(launcherTexts) do pcall(sampDestroy3dText, t) end
+    destroyLauncherTexts()
 end
 
 -- ============================================================================
@@ -1106,3 +1731,5 @@ HUD_ICON_B64.icon_lock = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAFGElEQV
 HUD_ICON_B64.icon_unlock = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAFCklEQVR42u2bTYgdRRDHfzPvZXejohFkicSDJoacxIVgrlFRg0I8qCzqTUQFDxEvEXMVMbmJEPCgF8UYUCLiRRBEErxoNF4MqNkgCIKaD9cVjbvvzT+Hqcai8+Z97cy+WTINw5s3011d9e/uquqqnkQSa1yS6AIITGTufk1Kew2FTu2+O0DI1OqvCRhJxTMgCN6NQN8C3A5cb8/+Ai4AZ4AlV7dVNRBVAtBygl8DPADMA3PArcDGHm1+BU4Bx4APHBipAVF+kVTF1bLfKUn7JZ3RlaUrqWNXt8f7BUn7JLUjmqVeVQgfGN4t6WQPgbuSsj5XACWUr4xWJSBUJfyzblRX3H03+u9Lx95lUd1A46kqQKhC+BejEZcbWV/+kXRR0lIPQDoOCH+/P+pr1VdZSjAovMdMeXWdOZOz9z8D7wFfAD8Bi8AMMAtsA+41RTnr/INAI7N+ngCORkp2okowtd/tNqLdaMpL0iVJr0jaNAS9zZJej5aCn1FLku6QlJSxHMoCIJF03E1Zz/gFSfdES6Xl2iV234qm9kMGqBwYQSeciMCfGAAtx6xnMDMAFiXttDobTNhBNBOri6S7JP3tLIQH+MEylGIZo9+S9GWk6ILimnfCj0o7tJkvoH3CzZ6JABA6noumaWD0o1UIH1uWDyPamc227atdCukq9Gdouzva5ATf/1W3qRlbRxuN15xlkd23zWp4XsYWYlzmAO52G5/A8PfANw6YcUto+y1wOupXDnwmAUBgbot7Fkb7c2OwVZKPIeBTA3cZ6Nj9TATKmgEQHJsp4MboGcBCifu1zGi/CZwzoWfs+eFJB0Q2FgBwvmQAUuCsLbd99v9d4Lj1250UAEnBNF8pedeeOd3yXNS/6hgSS6oIXdjIp+5/d73EBMucCaVGhlKu8nLVA9AeA7DEeWStPvXaE1hicrGDUgEIwYcscoLOF2jhJXNWOhMc3KECJu0htXkgtA3YCtxg7641Zyiuf5+9KydqM/zoL5q/sGD9JoM8xX4hMW9jnwReAO4Epmu+rP8DvgPeAI4M8heKAEicp/c28HiBKSpyhEo3VyPoKK/YjwJPA/8WzYReACRO2R0D9rrNR7qO/AXZEv8EeMQpRw0yg2E/f8CEXzZCLbfdrfMVrFPbeN8LvOziCX1nQCCwGfgBuC4iHJbGnzUd+U09wukyq7QD+C3WB+0epqMD7CHP3HZdYjIFPgNesvi+aiZ8AtwGHATudzxnZrX2AO84GfuawbnIqUiAX4BHo/R13cpF4/G0BWoyJ8ecATCUHzDrpntm9b424TdM2MEZ5NcsASeBW5wPkrhs01AATBWEwPy6qmMJa79XPGJ6lM2QRnxeNxCGft5shxsAGgAaABoAGgAaABoAGgAaABoAGgAaABoAGgDol99XRXl/KogNatgzC0URoeUeDaejsHidhZ/pAcbyKAD84RqGTPAu8ujqYo1Hf4U8NL4rOrMo4PdRADgVJRsy4Gbyo/B1D4sfIs9rZC7DlZCfNWTYxMhNwI824n4WrLfESOb43UF+zK5vYiSklc6RJxgO2dqZcgRT1xE1zQsG5d4x3g+aTFek6/slRyFPjj68zpOjH5MnS3p+mTpMevwt8s9UJp36Hic9fgR4hhHT40UHJJ4HdjoTU9dyifyg9mHg/XEPSMQzIVTayv+fvCY1TIgskh+POVvA/9ifzrYm8WV3yd8sl/LtcFpzT3DkY3KXAZiLdJI3tv90AAAAAElFTkSuQmCC"
 HUD_ICON_B64.icon_virus = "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"
 HUD_ICON_B64.icon_wrench = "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"
+HUD_ICON_B64.icon_mic = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAOySURBVHhe7ZstUBwxFMeRSCQSiUQikUimCtVBVJxEInGVlZXISiQSiURWIpHIOujvv3nc3F2S3e3dy3Kh+c1kts17eR+5fOxulp1Go9FoNKbn7e3tkHKyUI5M9Ll5fX29pPwm4Qjqn7hcU3ZN/fNAUock+KBEh1AHUY6taf2Q0wUJ/Qnp/RNXZqJeSEK//DrJv3Nipupk7LDPQftnLntmri4I/jKksRnYuTGTdUHgWtU3BjuaQnWNAgI+6qL348xM1wG/2rkF7kVdO4LX/F/g2kzXgQIOcbvROsBM14ECDnG70TrATNeBAg5xu9E6wEzXgQIOcbuxHR1AIEfs8d0LDa56UEk+rSlg6TiS7ADqR8XjBk6W7u/5/wuX6D6dukk6YGw8LmA4d38f9Tp1V0HkRtQB1I2OxwUZDvYjUh1wEURupDpgdDwuyHCwHxE5ZCgem8wF7J2b6TlUT94BepWd4sJU5lC3a/PRiwMzPYe6yafAXrAfkVugfpp8I7DzaCaXoP7UVFYpd8aQ+lWVqImXQLSPTFvT2tBeb4OSCSGbBa2IaLS4gdPoUIO6exNHID4LWmuTfRGC3xvTWcLEZcDprflZZd9UImiz1lSg3Z2ZSII8Gl3UPZm4DPhIbm84nplKElR0ODJqUURPw773FRjy5A5A2++mUgZ87FmAS1CnqdF7podca8J91yCD7FAGj8XQyY3EMjvAIji/M2dLUH9pKr2geoCuFjDdLndFbbkemkov6OV+/WdTKQu+kgubAuBSbgUG7Ov+4rFzuAL1ZYf/IjhLDkELrtghRo9fdf50x+o4yx58EIymiHsnYDe7myAbNf1cwekv8x+BTIviqDk9BHa08GYXT2QPpjot+NZ8zJ7+Inuh9G6PQ9D+lJI9YzRZ0XWnF5zr1+k9BEWurU1HZaOnBfpKfGjL1H3Fx39bRBDa1no74R30tD7oZYm2MpX9938jm1FuKYMfVKCj0XVqIXw8xNQ7Tz3Bj9v64g7B/QhhlgH72gaLbbMuEKDe1LqOBuzp/qKubwQIWPN6o46gvdaW6I1TVZCAHoK6Ba7LagD0tLVqodzOeb4pJPily3QF6qMXn58Sck0+zUH5R9ltQImGfCNaB5hK3ZDIgZLJFeZ68gMqq0+2sfJx9/xjIMD5SW0psF/+BHhdCG7U88Cm4KfcCfC6EFDu2KwU2zUKCEjvBgaf4hzZvvWADvD+PDYJfqZ//TUW4lv9Y6hsIZGvSobyLSXPlP/jj6sajcYE7Oz8BW2S/MjlS5TvAAAAAElFTkSuQmCC"
+HUD_ICON_B64.icon_audio = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAATWSURBVHhe7ZtbqFVVFIaPkqWlkhaiRRJaEtFD1EsGRU8hVASVPRRIF3pKKEKNLhSRFpHdpHqIIKKHRIMyJAJJSqwHK6NCS8MSje6FPXSz4vSNPf4TzbXm3mutufZlVeuDHw57/OOfY89z9j5nrT3PWEtLS0vLEBgfHz8LXYGWo9XoabRZsq/tMauZ50y1/XvhSUxBS9CT6CCqygH0OLoQTVFs82HYE5F9R39C/cKynkInaJnmwXCz0cPoVzQofkEPolladvQwzNHoLvQjGhaH0B3oGI0xGhjAftz3ohR+QO9I9nUKH6F5Gme4sPBCtN+mKMEH6FF0KTodTVXM3/DYNNUuQ4+hD1EZ9qH5ihkOLGiDfmmr9+B7dCM6Tm2VsV5kvxotqxdfoNPUNlhYaAH6zlbtgf1On6GW2pA1E91nwT34Fi1Qy2BgARtkt63WhbfRSbL3HbLno3dtoS7YbNNl7y8ET0Kv2ypdeAkdJfvAsDW0VjdeRZNk7x+EruvEx7lHtqHBmvf60lEeka0/EHie50a5W7ahY2v7CFHOl60+hO3yzBwvyDIymGGTj5Jjlyz1IOgGz8vxPjpStpHBDFPRezZQhGtlS4MA++Pkm05UyB9ooWwjh1lO1UxZbPZpslWH5jWdmDzrZGkMzPSEj5Yj7Q2axsnILjqy2EXPsbI1BmaapdmyHJKlGjR2e+e/RZbGwWwrfcQci2UpD033e2+Avc7SX1MDhtns0jz2XrBalvLQZFdwWbao3FiYcauPGrBT5XLQMM/7ctwsS2NhxhU+ao7jZSkG88Xek2ORLI2FGe1SPcYSWYrBfJ33BBxWufEw628+csAylYvBfKv3BOxXufEw6+c+csAKlYvB/JD3BOxQufEw604fOeABlYvB/Jz3BGxWufEwq90TyPKMysVg3ug9ARtVbjw2q48cUH5+M3tPwP9+A+x22AURnaG2oWNrZ2aZUOzWXaUNeNl7KvExWqmIgcEat6E9tmBFNimiGMz2ZFLZjk5WVN8g8xT0li2QyG5FFYPZPpquw9dotuJqQ5Zd6lpmHQ4orhjMKZ/nZ3lRcbUhq9dt8LIcVFwxZvae2lylyGTIWOZRtam9AdEAHp+LVnUcebbKlgwZ2zwqx01ormwBPF56/ihm9p6AngHU7RPdLHtUToaMzzwqYK3KUaiPZAOucVvAzyono5wsV6schfpINmCp20JUTkYxWZaqHIV6uwFuC2g3QOVizOw9Ae0GqByF+n9qAz71noB9Kkeh3qQNqDx/AObYRcd2laNQb9IGVJ4/APN67wnYoHIU6k3agA1uC1ivcjGYYyeytqkchbr9aZplr8rJkPGJRwUsVzkK9TfdFrBG5WIwX+k9Oc6WJYDHZ6DYwcbnZUmGjNh3006KRY/J8vjijiPP5bIUg3mR90R5A9ktp3/qKxRjlSKTIeN2j8phBzWzc9hs3ah2hpCGutfgtim1b4qQMUdZdah+Q5em6Sj2+ivD7+gcRdWGrHPRnxacgD2HtI/0abQD0Xb6swp2qqT8660kZNq/0sROrPRiB6p3fJaAI9Cd6DAq4hU0R619x7LRFluoAPtw1P6fYLJa60OYnRO+BK1Fr6GJN55n0fVoOKe1wdbSmrb2xBw2k812EZopa0tLS0tLd8bG/gLR2EIrFjQ8egAAAABJRU5ErkJggg=="
