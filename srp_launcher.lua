@@ -1,7 +1,7 @@
 ﻿script_author("Melvin Costra & drankwater")
 script_name("SRP Launcher")
 script_description("Позволяет подключатся к серверам Samp-Rp с SA-MP клиента будто вы играете на лаунчере (лутаете по 40 SRP COINS в час). Хендлинг лаунчерного транспорта, войс чат, удобный интерфейс.")
-script_version("v1.1.0")
+script_version("v1.1.1")
 script_url("https://github.com/melvin-costra/srp-launcher.git")
 
 local ffi = require 'ffi'
@@ -709,7 +709,7 @@ local COL = {
 }
 
 local HUD = {
-    tex = {}, fonts = {},
+    tex = {}, data = {}, fonts = {},
     scale = 0, sh = 0,
     ox = 0, oy = 0, S = 1, alpha = 1,
     vis = 0, lastClock = nil,
@@ -785,11 +785,10 @@ end
 
 function loadTextures()
     for name, b64 in pairs(HUD_ICON_B64) do
-        if not HUD.tex[name] then
-            local data = b64decode(b64)
-            local ok, t = pcall(renderLoadTextureFromFileInMemory, memory.strptr(data), #data)
-            if ok and t then HUD.tex[name] = t end
-        end
+        local data = b64decode(b64)
+        HUD.data[name] = data
+        local ok, t = pcall(renderLoadTextureFromFileInMemory, memory.strptr(data), #data)
+        if ok and t then HUD.tex[name] = t end
     end
 end
 
@@ -1182,10 +1181,6 @@ function hudThread()
     loadTextures()
     while true do
         wait(0)
-        if HUD.reloadTextures then
-            HUD.reloadTextures = false
-            loadTextures()
-        end
         local ok, err = pcall(drawHud)
         if not ok and err ~= HUD.lastError then
             HUD.lastError = err
@@ -1204,14 +1199,6 @@ end
 function hudCleanup()
     releaseFonts()
     releaseTextures()
-end
-
-function onD3DDeviceLost()
-    releaseTextures()
-end
-
-function onD3DDeviceReset()
-    HUD.reloadTextures = true
 end
 
 -- ============================================================================
